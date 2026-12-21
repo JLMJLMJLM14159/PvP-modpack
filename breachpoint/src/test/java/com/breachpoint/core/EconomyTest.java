@@ -22,6 +22,16 @@ class EconomyTest {
 
     private RoundResult win(Side s, RoundEndReason r) { return new RoundResult(s, r); }
 
+    @Test void changeCounterCountsEveryAddEvenSameAmount() {
+        int c0 = e.changes(A1);
+        e.payKill(A1, WeaponCategory.RIFLE);
+        e.payKill(A1, WeaponCategory.RIFLE);
+        assertEquals(c0 + 2, e.changes(A1));
+        assertEquals(300, e.lastChange(A1));
+        e.spend(A1, 100);
+        assertEquals(c0 + 3, e.changes(A1));
+    }
+
     @Test void startIs800() { for (UUID p : ALL) assertEquals(800, e.money(p)); }
 
     @Test void unknownPlayerHasZero() { assertEquals(0, e.money(new UUID(9, 9))); }

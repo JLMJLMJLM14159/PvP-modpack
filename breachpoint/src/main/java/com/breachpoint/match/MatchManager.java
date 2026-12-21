@@ -43,6 +43,7 @@ public final class MatchManager {
     public final Economy economy;
     public final ModeHooks hooks;
     public final KillCredit credit = new KillCredit();
+    private String bombSite = "";
     private final Map<UUID, Side> sides = new LinkedHashMap<>();
     private final Set<UUID> alive = new HashSet<>();
     private final PlayerRules.SavedRules savedRules;
@@ -97,6 +98,9 @@ public final class MatchManager {
     public Set<UUID> alive() { return Collections.unmodifiableSet(alive); }
 
     public BombState bomb() { return bomb; }
+
+    /** The site the charge is planted on, or "". */
+    public String bombSite() { return bombSite; }
 
     public List<ServerPlayer> online(Side side) {
         List<ServerPlayer> out = new ArrayList<>();
@@ -227,9 +231,13 @@ public final class MatchManager {
         changed();
     }
 
-    public void reportBomb(BombState state) {
+    public void reportBomb(BombState state) { reportBomb(state, bombSite); }
+
+    /** The bomb changed; site is "A" or "B" when it was planted. */
+    public void reportBomb(BombState state, String site) {
         if (state == BombState.PLANTED) bombWasPlanted = true;
         bomb = state;
+        bombSite = state == BombState.NOT_PLANTED ? "" : site;
         changed();
     }
 
@@ -261,6 +269,7 @@ public final class MatchManager {
             }
         }
         bomb = BombState.NOT_PLANTED;
+        bombSite = "";
         bombWasPlanted = false;
         liveSecondsElapsed = 0;
         credit.clear();

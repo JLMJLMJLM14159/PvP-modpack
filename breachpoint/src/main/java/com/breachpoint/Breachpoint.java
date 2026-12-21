@@ -22,6 +22,7 @@ import org.slf4j.Logger;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.api.distmarker.Dist;
 import com.breachpoint.net.Net;
+import com.breachpoint.match.MatchManager;
 
 @Mod(Breachpoint.MOD_ID)
 public class Breachpoint {
@@ -31,7 +32,8 @@ public class Breachpoint {
     public Breachpoint(IEventBus modBus, ModContainer container) {
         modBus.addListener(Net::register);
         if (FMLEnvironment.dist == Dist.CLIENT) com.breachpoint.client.BreachpointClient.init(modBus);
-        ShopService.afterPurchase = p -> {};
+        com.breachpoint.net.HudNet.install();
+        ShopService.afterPurchase = p -> MatchManager.get().ifPresent(com.breachpoint.net.HudNet::sync);
         NeoForge.EVENT_BUS.addListener((ServerAboutToStartEvent e) -> BpConfig.load());
         NeoForge.EVENT_BUS.addListener((ServerStartedEvent e) -> ShopService.validate());
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> {

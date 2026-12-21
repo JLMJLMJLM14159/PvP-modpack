@@ -7,6 +7,7 @@ public final class Economy {
     private final EconomySettings s;
     private final Map<UUID, Integer> money = new HashMap<>();
     private final Map<UUID, Integer> lastChange = new HashMap<>();
+    private final Map<UUID, Integer> changes = new HashMap<>();
     private final EnumMap<Side, Integer> lossStreak = new EnumMap<>(Side.class);
 
     public Economy(EconomySettings settings) {
@@ -42,8 +43,12 @@ public final class Economy {
         set(p, Math.max(0, Math.min(s.cap(), money(p) + amount)));
     }
 
+    /** How many times money was added or taken by the game (buying included): the HUD flashes each one. */
+    public int changes(UUID p) { return changes.getOrDefault(p, 0); }
+
     private void set(UUID p, int value) {
         lastChange.put(p, value - money(p));
+        changes.merge(p, 1, Integer::sum);
         money.put(p, value);
     }
 

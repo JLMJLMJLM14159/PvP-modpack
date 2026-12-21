@@ -1,5 +1,7 @@
 package com.breachpoint.match;
 
+import com.breachpoint.core.Side;
+
 import com.breachpoint.config.BpConfig;
 import com.breachpoint.core.ShopEntry;
 import com.breachpoint.core.WeaponCategory;
@@ -36,7 +38,10 @@ public final class MatchEvents {
 
     /** Players in a match never really die: they become spectators until the next round. */
     private static void onDeath(LivingDeathEvent e) {
-        if (!(e.getEntity() instanceof ServerPlayer p)) return;
+        if (!(e.getEntity() instanceof ServerPlayer p)) {
+            soloMobKill(e);
+            return;
+        }
         MatchManager.get().ifPresent(m -> {
             if (!m.isAlive(p.getUUID())) return;
             e.setCanceled(true);
@@ -64,11 +69,29 @@ public final class MatchEvents {
 
     private static void onGunHit(EntityHurtByGunEvent.Pre e) {
         if (e.getLogicalSide() != LogicalSide.SERVER) return;
-        if (!(e.getHurtEntity() instanceof ServerPlayer victim) || !(e.getAttacker() instanceof ServerPlayer attacker)) return;
+        if (!(e.getAttacker() instanceof ServerPlayer attacker)) return;
+        if (!(e.getHurtEntity() instanceof ServerPlayer victim)) {
+            // dev-only: with -Dbreachpoint.solo=true, shooting a mob shows in the kill feed (for testing alone)
+            if (MatchManager.soloAllowed() && e.getHurtEntity() instanceof net.minecraft.world.entity.LivingEntity mob) {
+                MatchManager.get().ifPresent(m -> m.credit.record(mob.getUUID(), new KillCredit.Hit(attacker.getUUID(), WeaponCategory.RIFLE,
+                        attacker.getMainHandItem().getHoverName(), e.isHeadShot(), mob.level().getGameTime())));
+            }
+            return;
+        }
         MatchManager.get().ifPresent(m -> {
             WeaponCategory cat = BpConfig.entryForGun(e.getGunId().toString()).map(ShopEntry::killCategory).orElse(WeaponCategory.RIFLE);
             Component name = attacker.getMainHandItem().getHoverName();
             m.credit.record(victim.getUUID(), new KillCredit.Hit(attacker.getUUID(), cat, name, e.isHeadShot(), victim.level().getGameTime()));
         });
+    }
+
+    private static void soloMobKill(LivingDeathEvent e) {
+        if (!MatchManager.soloAllowed()) return;
+        MatchManager.get().ifPresent(m -> m.credit.creditFor(e.getEntity().getUUID(), e.getEntity().level().getGameTime()).ifPresent(hit -> {
+            ServerPlayer killer = m.server.getPlayerList().getPlayer(hit.attacker());
+            if (killer == null) return;
+            MatchManager.killFeed.accept(new KillInfo(killer.getScoreboardName(), m.sideOf(killer.getUUID()).orElse(null),
+                    e.getEntity().getName().getString(), m.sideOf(killer.getUUID()).map(Side::other).orElse(Side.DEFENDERS), hit.weapon(), hit.headshot()));
+        }));
     }
 }
