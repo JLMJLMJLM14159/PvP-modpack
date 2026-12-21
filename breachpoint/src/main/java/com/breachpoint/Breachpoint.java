@@ -15,8 +15,13 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import com.breachpoint.shop.ShopService;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.slf4j.Logger;
+import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.api.distmarker.Dist;
+import com.breachpoint.net.Net;
 
 @Mod(Breachpoint.MOD_ID)
 public class Breachpoint {
@@ -24,7 +29,11 @@ public class Breachpoint {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     public Breachpoint(IEventBus modBus, ModContainer container) {
+        modBus.addListener(Net::register);
+        if (FMLEnvironment.dist == Dist.CLIENT) com.breachpoint.client.BreachpointClient.init(modBus);
+        ShopService.afterPurchase = p -> {};
         NeoForge.EVENT_BUS.addListener((ServerAboutToStartEvent e) -> BpConfig.load());
+        NeoForge.EVENT_BUS.addListener((ServerStartedEvent e) -> ShopService.validate());
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> {
             LiteralArgumentBuilder<CommandSourceStack> bp = Commands.literal("bp");
             ArenaCommands.register(bp);

@@ -111,6 +111,10 @@ public final class BpConfig {
         return root;
     }
 
+    public static String shopJsonString(List<ShopEntry> entries) { return new Gson().toJson(shopJson(entries)); }
+
+    public static List<ShopEntry> parseShopString(String json) { return parseShop(JsonParser.parseString(json)); }
+
     static List<ShopEntry> parseShop(JsonElement root) {
         List<ShopEntry> out = new ArrayList<>();
         for (JsonElement el : root.getAsJsonObject().getAsJsonArray("entries")) {

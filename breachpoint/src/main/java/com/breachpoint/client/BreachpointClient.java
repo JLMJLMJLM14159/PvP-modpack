@@ -1,0 +1,32 @@
+package com.breachpoint.client;
+
+import com.breachpoint.net.Net;
+import com.breachpoint.net.OpenShopRequest;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.lwjgl.glfw.GLFW;
+
+/** Client-only setup. Only called on the physical client. */
+public final class BreachpointClient {
+    public static final KeyMapping SHOP_KEY = new KeyMapping("key.breachpoint.shop", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, "key.categories.breachpoint");
+
+    private BreachpointClient() {}
+
+    public static void init(IEventBus modBus) {
+        modBus.addListener((RegisterKeyMappingsEvent e) -> e.register(SHOP_KEY));
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
+            while (SHOP_KEY.consumeClick()) {
+                if (Minecraft.getInstance().getConnection() != null && Minecraft.getInstance().getConnection().hasChannel(OpenShopRequest.TYPE)) {
+                    PacketDistributor.sendToServer(new OpenShopRequest());
+                }
+            }
+        });
+        Net.onShopState = ShopScreen::onState;
+    }
+}
