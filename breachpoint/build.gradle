@@ -28,6 +28,7 @@ neoForge {
         server {
             server()
             programArgument '--nogui'
+            gameDirectory = project.file('run-server')
         }
         gameTestServer {
             type = "gameTestServer"
@@ -90,3 +91,6 @@ neoForge.ideSyncTask generateModMetadata
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
+
+// lets a script drive the dev server's console (used to build the template world)
+tasks.matching { it.name == 'runServer' }.configureEach { standardInput = System.in }

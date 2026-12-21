@@ -74,10 +74,11 @@ public final class ArenaCommands {
             String key = side.name().toLowerCase(Locale.ROOT);
             arena.then(literal("spawn").then(argument("name", StringArgumentType.word()).suggests(ARENAS).then(literal(key).executes(ctx -> {
                 Arena a = arena(ctx);
-                ServerPlayer p = ctx.getSource().getPlayerOrException();
+                // where the command runs from: the player, or "execute positioned ... rotated ..." in a function
+                var src = ctx.getSource();
                 List<Spawn> list = a.spawns.get(side);
                 if (list.size() >= ArenaRules.MAX_SPAWNS) return fail(ctx, "Already " + ArenaRules.MAX_SPAWNS + " " + key + " spawns (/bp arena clearspawns " + a.name + " " + key + ")");
-                list.add(new Spawn(p.position(), p.getYRot()));
+                list.add(new Spawn(src.getPosition(), src.getRotation().y));
                 store(ctx).setDirty();
                 return ok(ctx, "Added " + key + " spawn " + list.size() + " of " + ArenaRules.MAX_SPAWNS);
             }))));
@@ -119,8 +120,8 @@ public final class ArenaCommands {
         bp.then(arena);
 
         bp.then(literal("lobby").then(literal("set").requires(s -> s.hasPermission(2)).executes(ctx -> {
-            ServerPlayer p = ctx.getSource().getPlayerOrException();
-            store(ctx).setLobby(new Spawn(p.position(), p.getYRot()));
+            var src = ctx.getSource();
+            store(ctx).setLobby(new Spawn(src.getPosition(), src.getRotation().y));
             return ok(ctx, "Lobby set here");
         })).then(literal("tp").executes(ctx -> {
             ServerPlayer p = ctx.getSource().getPlayerOrException();
