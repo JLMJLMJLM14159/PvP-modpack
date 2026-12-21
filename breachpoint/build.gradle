@@ -43,6 +43,11 @@ neoForge {
             sourceSet(sourceSets.main)
         }
     }
+
+    unitTest {
+        enable()
+        testedMod = mods."${mod_id}"
+    }
 }
 
 repositories {
@@ -58,6 +63,7 @@ dependencies {
 
 test {
     useJUnitPlatform()
+    systemProperty "bp.projectDir", projectDir.absolutePath
     testLogging { events "failed"; exceptionFormat "full" }
 }
 

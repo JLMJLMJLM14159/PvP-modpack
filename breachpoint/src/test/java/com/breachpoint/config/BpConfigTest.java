@@ -1,0 +1,42 @@
+package com.breachpoint.config;
+
+import com.breachpoint.core.EconomySettings;
+import com.breachpoint.core.MatchSettings;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class BpConfigTest {
+    @Test void shopRoundTrips() {
+        assertEquals(BpConfig.defaultShop(), BpConfig.parseShop(BpConfig.shopJson(BpConfig.defaultShop())));
+    }
+
+    @Test void economyRoundTrips() {
+        assertEquals(EconomySettings.defaults(), BpConfig.parseEconomy(BpConfig.economyJson(EconomySettings.defaults())));
+    }
+
+    @Test void writesDefaultsAndReadsEdits(@TempDir Path dir) throws Exception {
+        BpConfig.load(dir);
+        assertTrue(Files.exists(dir.resolve("shop.json")));
+        assertEquals(23, BpConfig.shop().size());
+        Files.writeString(dir.resolve("match.json"), "{\"buySeconds\":30,\"roundSeconds\":100,\"bombSeconds\":45,\"roundEndSeconds\":5,\"roundsPerHalf\":6,\"roundsToWin\":7}");
+        BpConfig.load(dir);
+        assertEquals(new MatchSettings(30, 100, 45, 5, 6, 7), BpConfig.match());
+    }
+
+    @Test void brokenFileKeepsPrevious(@TempDir Path dir) throws Exception {
+        BpConfig.load(dir);
+        Files.writeString(dir.resolve("shop.json"), "{ not json");
+        BpConfig.load(dir);
+        assertEquals(BpConfig.defaultShop(), BpConfig.shop());
+    }
+
+    @Test void akIsAttackersOnly() {
+        assertEquals("ATTACKERS", BpConfig.shopEntry("ak47").orElseThrow().team().orElseThrow().name());
+        assertTrue(BpConfig.entryForGun("tacz:ai_awp").isPresent());
+    }
+}
