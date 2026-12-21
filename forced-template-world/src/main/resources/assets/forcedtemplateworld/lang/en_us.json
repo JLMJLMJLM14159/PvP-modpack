@@ -1,0 +1,7 @@
+{
+  "forcedtemplateworld.loading": "Creating world from template...",
+  "forcedtemplateworld.cancelling": "Cancelling...",
+  "forcedtemplateworld.error.title": "Could not create world",
+  "forcedtemplateworld.error.missing": "No world template found. The modpack needs a world zip at:\n%s",
+  "forcedtemplateworld.error.failed": "Failed to copy the world template: %s"
+}
