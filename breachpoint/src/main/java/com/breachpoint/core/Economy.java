@@ -26,6 +26,9 @@ public final class Economy {
         lossStreak.put(Side.DEFENDERS, 0);
     }
 
+    /** Whether this player has had money in this match (they get the start money only once). */
+    public boolean knows(UUID p) { return money.containsKey(p); }
+
     public int money(UUID p) { return money.getOrDefault(p, 0); }
 
     public int lastChange(UUID p) { return lastChange.getOrDefault(p, 0); }

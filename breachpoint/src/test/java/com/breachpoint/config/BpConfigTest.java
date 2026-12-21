@@ -39,4 +39,16 @@ class BpConfigTest {
         assertEquals("ATTACKERS", BpConfig.shopEntry("ak47").orElseThrow().team().orElseThrow().name());
         assertTrue(BpConfig.entryForGun("tacz:ai_awp").isPresent());
     }
+
+    @Test
+    void partialMatchFileKeepsDefaultsForMissingValues() throws Exception {
+        MatchSettings m = BpConfig.parseMatch(com.google.gson.JsonParser.parseString("{\"roundsToWin\": 5}"));
+        MatchSettings d = MatchSettings.defaults();
+        assertEquals(new MatchSettings(d.buySeconds(), d.roundSeconds(), d.bombSeconds(), d.roundEndSeconds(), d.roundsPerHalf(), 5), m);
+    }
+
+    @Test
+    void zeroOrNegativeMatchValueIsRejected() {
+        assertThrows(Exception.class, () -> BpConfig.parseMatch(com.google.gson.JsonParser.parseString("{\"roundsToWin\": 0}")));
+    }
 }

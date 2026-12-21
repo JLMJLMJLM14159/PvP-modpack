@@ -221,9 +221,9 @@ public final class MatchManager {
 
     /** A player joined a team mid-match with /bp join: they play from the next round. */
     public void addPlayer(ServerPlayer p, Side side) {
-        boolean known = sides.containsKey(p.getUUID());
+        if (alive.contains(p.getUUID())) onDeath(p, null); // switching sides mid-round: drops, round check
         sides.put(p.getUUID(), side);
-        if (!known) economy.add(p.getUUID(), economy.settings().start());
+        if (!economy.knows(p.getUUID())) economy.add(p.getUUID(), economy.settings().start());
         alive.remove(p.getUUID());
         p.getInventory().clearContent();
         p.setGameMode(GameType.SPECTATOR);
@@ -363,6 +363,13 @@ public final class MatchManager {
             p.getInventory().clearContent();
             PlayerRules.freeze(p, false);
             PlayerRules.heal(p);
+            p.setGameMode(GameType.ADVENTURE);
+            lobby.ifPresent(l -> p.teleportTo(server.overworld(), l.pos().x, l.pos().y, l.pos().z, l.yaw(), 0));
+        }
+        // those who chose /bp join spectators during the match were put in Spectator mode too
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (p.getTeam() == null || !Teams.SPECTATORS.equals(p.getTeam().getName())) continue;
+            if (p.gameMode.getGameModeForPlayer() != GameType.SPECTATOR) continue;
             p.setGameMode(GameType.ADVENTURE);
             lobby.ifPresent(l -> p.teleportTo(server.overworld(), l.pos().x, l.pos().y, l.pos().z, l.yaw(), 0));
         }

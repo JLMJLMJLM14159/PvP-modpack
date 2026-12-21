@@ -34,6 +34,7 @@ public class Breachpoint {
         BpItems.register(modBus);
         com.breachpoint.mode.ModeRegistry.register("bomb", new com.breachpoint.mode.BombDefusalMode());
         com.breachpoint.bomb.BombService.registerEvents();
+        ShopService.registerEvents();
         ShopService.MAKERS.put("defuse_kit", e -> new net.minecraft.world.item.ItemStack(BpItems.DEFUSE_KIT.get()));
         ShopService.isDefuseKit = st -> st.is(BpItems.DEFUSE_KIT.get());
         ShopService.MAKERS.put("grenade", e -> com.breachpoint.grenade.GrenadeKind.byId(e.itemId())

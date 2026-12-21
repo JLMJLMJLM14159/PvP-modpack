@@ -52,7 +52,7 @@ def test_server_zip_has_no_client_only_mods(tmp_path):
     out = tmp_path / "s.zip"
     mp.build_server_zip(out, mods, ours, template)
     names = set(zipfile.ZipFile(out).namelist())
-    assert "mods/tacz.jar" in names and "mods/breachpoint-1.21.1-1.0.0.jar" in names
+    assert "mods/breachpoint-1.21.1-1.0.0.jar" in names
     assert "mods/sodium.jar" not in names
     assert "mods/forcedtemplateworld-1.21.1-2.0.0.jar" not in names
     assert {"world/level.dat", "world/region/r.0.0.mca", "server.properties", "README.txt", "eula.txt"} <= names
@@ -72,3 +72,17 @@ def test_hashes_match_files(tmp_path):
         assert f["hashes"]["sha1"] == hashlib.sha1(body).hexdigest()
         assert f["hashes"]["sha512"] == hashlib.sha512(body).hexdigest()
         assert f["fileSize"] == len(body)
+
+
+def test_server_zip_downloads_other_mods_instead_of_bundling_them(tmp_path):
+    mods, ours, template = setup(tmp_path)
+    out = tmp_path / "s.zip"
+    mp.build_server_zip(out, mods, ours, template)
+    z = zipfile.ZipFile(out)
+    assert "mods/tacz.jar" not in z.namelist()  # third-party jars are not ours to republish
+    for script in ("download-mods.sh", "download-mods.bat"):
+        text = z.read(script).decode()
+        assert "https://cdn.modrinth.com/tacz.jar" in text and "mods/tacz.jar" in text.replace("\\", "/")
+        assert "sodium" not in text
+    assert mods[0].sha512 in z.read("download-mods.sh").decode()
+    assert z.getinfo("download-mods.sh").external_attr >> 16 & 0o111

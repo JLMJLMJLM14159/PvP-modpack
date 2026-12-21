@@ -1,5 +1,7 @@
 package com.breachpoint.match;
 
+import com.breachpoint.core.Phase;
+import com.breachpoint.shop.GunItems;
 import com.breachpoint.core.Side;
 
 import com.breachpoint.config.BpConfig;
@@ -56,15 +58,26 @@ public final class MatchEvents {
         MatchManager.get().ifPresent(m -> {
             if (!m.isAlive(victim.getUUID())) return;
             if (!(e.getSource().getEntity() instanceof ServerPlayer attacker) || attacker == victim) return;
+            if (m.flow.phase() == Phase.BUY) { // everyone is frozen in spawn; Dustline's spawns can see each other
+                e.setCanceled(true);
+                return;
+            }
             boolean explosion = e.getSource().is(DamageTypeTags.IS_EXPLOSION);
             // No friendly fire from guns or knives; grenades still hurt teammates.
             if (!explosion && m.sideOf(attacker.getUUID()).equals(m.sideOf(victim.getUUID()))) {
                 e.setCanceled(true);
                 return;
             }
-            if (e.getSource().getDirectEntity() == attacker) {
-                m.credit.record(victim.getUUID(), new KillCredit.Hit(attacker.getUUID(), WeaponCategory.MELEE,
-                        Component.literal("Knife"), false, victim.level().getGameTime()));
+            if (e.getSource().getDirectEntity() == attacker) { // a melee hit: the knife, or hitting with a gun
+                var held = attacker.getMainHandItem();
+                if (GunItems.isKnife(held)) {
+                    m.credit.record(victim.getUUID(), new KillCredit.Hit(attacker.getUUID(), WeaponCategory.MELEE,
+                            Component.literal("Knife"), false, victim.level().getGameTime()));
+                } else {
+                    GunItems.gunId(held).ifPresent(gun -> m.credit.record(victim.getUUID(), new KillCredit.Hit(attacker.getUUID(),
+                            BpConfig.entryForGun(gun).map(ShopEntry::killCategory).orElse(WeaponCategory.RIFLE),
+                            held.getHoverName(), false, victim.level().getGameTime())));
+                }
             }
         });
     }

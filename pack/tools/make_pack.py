@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
+import time
 import urllib.request
 import zipfile
 from dataclasses import dataclass
@@ -60,6 +61,8 @@ Breachpoint server {VERSION} (Minecraft {MINECRAFT}, NeoForge {NEOFORGE})
 2. Download the NeoForge {NEOFORGE} installer:
    https://maven.neoforged.net/releases/net/neoforged/neoforge/{NEOFORGE}/neoforge-{NEOFORGE}-installer.jar
 3. In this folder run:  java -jar neoforge-{NEOFORGE}-installer.jar --installServer
+   then download the other mods (Timeless and Classics Zero, Simple Voice Chat) from Modrinth:
+   download-mods.bat (Windows) or ./download-mods.sh (Linux/macOS)
 4. Read the Minecraft EULA (https://aka.ms/MinecraftEULA) and set eula=true in eula.txt.
 5. Start the server with run.sh (Linux/macOS) or run.bat (Windows).
 6. In the console, make yourself an operator:  op <your name>
@@ -122,9 +125,10 @@ def build_mrpack(out: Path, mods: list[ModFile], ours: dict[str, Path], template
 def build_server_zip(out: Path, mods: list[ModFile], ours: dict[str, Path], template: Path) -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        for m in mods:
-            if m.server != "unsupported":
-                z.write(m.local, m.path)
+        server_mods = [m for m in mods if m.server != "unsupported"]
+        # Third-party jars are downloaded from Modrinth by the owner, not republished in our zip.
+        text(z, "download-mods.sh", download_sh(server_mods), 0o755)
+        text(z, "download-mods.bat", download_bat(server_mods))
         for path, local in ours.items():
             if path not in CLIENT_ONLY_OURS:
                 z.write(local, path)
@@ -132,10 +136,38 @@ def build_server_zip(out: Path, mods: list[ModFile], ours: dict[str, Path], temp
             for name in t.namelist():
                 rel = name.split("/", 1)[1] if "/" in name else ""
                 if rel and not name.endswith("/"):
-                    z.writestr(f"world/{rel}", t.read(name))
-        z.writestr("server.properties", SERVER_PROPERTIES)
-        z.writestr("eula.txt", "# Set to true once you have read https://aka.ms/MinecraftEULA\neula=false\n")
-        z.writestr("README.txt", SERVER_README)
+                    text(z, f"world/{rel}", t.read(name))
+        text(z, "server.properties", SERVER_PROPERTIES)
+        text(z, "eula.txt", "# Set to true once you have read https://aka.ms/MinecraftEULA\neula=false\n")
+        text(z, "README.txt", SERVER_README)
+
+
+def text(z: zipfile.ZipFile, name: str, data, mode: int = 0o644) -> None:
+    """Writes generated content with normal file permissions (writestr alone gives 0600) and today's date."""
+    info = zipfile.ZipInfo(name, date_time=time.localtime()[:6])
+    info.external_attr = mode << 16
+    info.compress_type = zipfile.ZIP_DEFLATED
+    z.writestr(info, data)
+
+
+def download_sh(mods: list[ModFile]) -> str:
+    lines = ["#!/bin/sh", "# Downloads the other mods this server needs from Modrinth and checks them.", "set -e",
+             'cd "$(dirname "$0")"', "mkdir -p mods"]
+    for m in mods:
+        lines.append(f"curl -fL -o '{m.path}' '{m.url}'")
+        lines.append(f"echo '{m.sha512}  {m.path}' | sha512sum -c -")
+    return "\n".join(lines) + "\n"
+
+
+def download_bat(mods: list[ModFile]) -> str:
+    lines = ["@echo off", "rem Downloads the other mods this server needs from Modrinth.", 'cd /d "%~dp0"',
+             "if not exist mods mkdir mods"]
+    for m in mods:
+        path = m.path.replace("/", "\\")
+        lines.append(f'curl -fL -o "{path}" "{m.url}" || goto :error')
+    lines += ["echo Done.", "goto :eof", ":error", "echo A download failed. Check your internet connection and run this again.",
+              "exit /b 1"]
+    return "\r\n".join(lines) + "\r\n"
 
 
 def get(url: str) -> bytes:

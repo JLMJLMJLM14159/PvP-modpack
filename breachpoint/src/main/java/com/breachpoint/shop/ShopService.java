@@ -72,12 +72,28 @@ public final class ShopService {
         return PurchaseResult.OK;
     }
 
+    /** In a match, grenades can't be picked up past the shop's carry limit (drop, buy again, pick up). */
+    public static void registerEvents() {
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent.Pre e) -> {
+            if (!(e.getPlayer() instanceof ServerPlayer p) || MatchManager.get().isEmpty()) return;
+            ItemStack stack = e.getItemEntity().getItem();
+            grenadeKind.apply(stack).ifPresent(kind -> {
+                int limit = entries().stream().filter(x -> "grenade".equals(x.itemKind()) && x.itemId().equals(kind))
+                        .mapToInt(ShopEntry::carryLimit).findFirst().orElse(Integer.MAX_VALUE);
+                int held = loadout(p).grenades().getOrDefault(kind, 0);
+                if (held + stack.getCount() > limit) e.setCanPickup(net.neoforged.neoforge.common.util.TriState.FALSE);
+            });
+        });
+    }
+
     /** What the player carries, as the shop rules see it. */
     public static Loadout loadout(ServerPlayer p) {
         Optional<String> primary = Optional.empty(), secondary = Optional.empty();
         boolean kit = false;
         Map<String, Integer> grenades = new HashMap<>();
-        for (ItemStack s : p.getInventory().items) {
+        List<ItemStack> carried = new java.util.ArrayList<>(p.getInventory().items);
+        carried.addAll(p.getInventory().offhand); // F swaps an item there: it still counts
+        for (ItemStack s : carried) {
             Optional<String> gun = GunItems.gunId(s);
             if (gun.isPresent()) {
                 if (isPistol(gun.get())) { if (secondary.isEmpty()) secondary = gun; }

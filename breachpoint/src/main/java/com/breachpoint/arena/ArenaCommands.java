@@ -32,6 +32,7 @@ public final class ArenaCommands {
     public static final SuggestionProvider<CommandSourceStack> ARENAS = (ctx, b) ->
             SharedSuggestionProvider.suggest(ArenaStore.get(ctx.getSource().getServer()).arenas().stream().map(a -> a.name), b);
 
+    private static final SimpleCommandExceptionType IN_PLAY = new SimpleCommandExceptionType(Component.literal("That arena is being played: /bp stop first"));
     private static final SimpleCommandExceptionType NO_ARENA = new SimpleCommandExceptionType(Component.literal("No arena with that name (/bp arena list)"));
 
     public static void register(LiteralArgumentBuilder<CommandSourceStack> bp) {
@@ -46,6 +47,7 @@ public final class ArenaCommands {
         })));
         arena.then(literal("delete").then(argument("name", StringArgumentType.word()).suggests(ARENAS).executes(ctx -> {
             String name = StringArgumentType.getString(ctx, "name");
+            editable(ctx);
             if (!store(ctx).delete(name)) throw NO_ARENA.create();
             return ok(ctx, "Deleted arena " + name);
         })));
@@ -73,7 +75,7 @@ public final class ArenaCommands {
         for (Side side : Side.values()) {
             String key = side.name().toLowerCase(Locale.ROOT);
             arena.then(literal("spawn").then(argument("name", StringArgumentType.word()).suggests(ARENAS).then(literal(key).executes(ctx -> {
-                Arena a = arena(ctx);
+                Arena a = editable(ctx);
                 // where the command runs from: the player, or "execute positioned ... rotated ..." in a function
                 var src = ctx.getSource();
                 List<Spawn> list = a.spawns.get(side);
@@ -83,14 +85,14 @@ public final class ArenaCommands {
                 return ok(ctx, "Added " + key + " spawn " + list.size() + " of " + ArenaRules.MAX_SPAWNS);
             }))));
             arena.then(literal("clearspawns").then(argument("name", StringArgumentType.word()).suggests(ARENAS).then(literal(key).executes(ctx -> {
-                Arena a = arena(ctx);
+                Arena a = editable(ctx);
                 a.spawns.get(side).clear();
                 store(ctx).setDirty();
                 return ok(ctx, "Removed all " + key + " spawns");
             }))));
             arena.then(literal("buyzone").then(argument("name", StringArgumentType.word()).suggests(ARENAS).then(literal(key)
                     .then(argument("from", BlockPosArgument.blockPos()).then(argument("to", BlockPosArgument.blockPos()).executes(ctx -> {
-                        Arena a = arena(ctx);
+                        Arena a = editable(ctx);
                         Box b = box(ctx);
                         a.buyZones.put(side, b);
                         store(ctx).setDirty();
@@ -101,7 +103,7 @@ public final class ArenaCommands {
         for (String site : ArenaRules.SITES) {
             arena.then(literal("site").then(argument("name", StringArgumentType.word()).suggests(ARENAS).then(literal(site)
                     .then(argument("from", BlockPosArgument.blockPos()).then(argument("to", BlockPosArgument.blockPos()).executes(ctx -> {
-                        Arena a = arena(ctx);
+                        Arena a = editable(ctx);
                         Box b = box(ctx);
                         a.sites.put(site, b);
                         store(ctx).setDirty();
@@ -111,7 +113,7 @@ public final class ArenaCommands {
         }
         arena.then(literal("bounds").then(argument("name", StringArgumentType.word()).suggests(ARENAS)
                 .then(argument("from", BlockPosArgument.blockPos()).then(argument("to", BlockPosArgument.blockPos()).executes(ctx -> {
-                    Arena a = arena(ctx);
+                    Arena a = editable(ctx);
                     a.bounds = box(ctx);
                     store(ctx).setDirty();
                     Outlines.show(ctx.getSource().getLevel(), a.bounds, 0xFFFFFF);
@@ -149,6 +151,13 @@ public final class ArenaCommands {
     }
 
     private static ArenaStore store(CommandContext<CommandSourceStack> ctx) { return ArenaStore.get(ctx.getSource().getServer()); }
+
+    /** The named arena, unless a match is being played on it (editing it then would break the running match). */
+    private static Arena editable(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        String name = StringArgumentType.getString(ctx, "name").toLowerCase(Locale.ROOT);
+        if (com.breachpoint.match.MatchManager.get().filter(m -> m.arena.name.equals(name)).isPresent()) throw IN_PLAY.create();
+        return arena(ctx);
+    }
 
     private static Arena arena(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         return store(ctx).arena(StringArgumentType.getString(ctx, "name")).orElseThrow(NO_ARENA::create);

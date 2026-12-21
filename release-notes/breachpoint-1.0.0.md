@@ -11,7 +11,8 @@ The first release: a tactical, round-based PvP modpack for Minecraft 1.21.1 (Neo
 - **Map:** a lobby with team-join signs and two arenas, Dustline and Foundry. New players arrive in the lobby facing
   the signs. Ops can build more arenas with `/bp arena`.
 - **Pack:** `Breachpoint-1.0.0.mrpack` (Breachpoint, Forced Template World 2.0.0, TaCZ 1.2.0-hotfix2,
-  Simple Voice Chat 2.6.22, Sodium 0.8.15) and `Breachpoint-server-1.0.0.zip` (the server mods and the world).
+  Simple Voice Chat 2.6.22, Sodium 0.8.15) and `Breachpoint-server-1.0.0.zip` (Breachpoint, the world, and a script
+  that downloads TaCZ and Simple Voice Chat from Modrinth).
   Sodium was tested with TaCZ (aiming and firing render correctly).
 
 Start a new world to get the map.

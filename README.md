@@ -19,21 +19,23 @@ on guns ([Timeless and Classics Zero](https://modrinth.com/mod/timeless-and-clas
 **Players (singleplayer / joining a server):** import `Breachpoint-1.0.0.mrpack` into a launcher that reads Modrinth
 packs (Modrinth App, Prism Launcher, ATLauncher). Create a new world: it opens straight into the lobby.
 
-**Server:** unzip `Breachpoint-server-1.0.0.zip` and follow its `README.txt` (install NeoForge 21.1.268, accept the
-EULA, run). The world is already built. Open UDP 24454 for voice chat.
+**Server:** unzip `Breachpoint-server-1.0.0.zip` and follow its `README.txt`: install NeoForge 21.1.268, run
+`download-mods.sh` (or `download-mods.bat` on Windows) to fetch TaCZ and Simple Voice Chat from Modrinth, accept the
+EULA, run. The world is already built. Open UDP 24454 for voice chat.
 
 ## How to play
 
 1. In the lobby, right-click a sign: **Attackers**, **Defenders** or **Any team** (or `/bp join attackers|defenders|auto`).
 2. An operator starts a match: `/bp start dustline` or `/bp start foundry`.
-3. **Buy phase** (20 s): you're frozen in spawn. Press **B** to open the buy menu (keys 1–8 switch category).
+3. **Buy phase** (20 s): you're frozen in spawn and nobody can be hurt. Press **B** to open the buy menu (keys 1–8 switch category).
 4. **Attackers** carry the Breach Charge (one random attacker gets it). Hold right-click on site A or B for 4 s to
    plant it. It explodes after 40 s.
 5. **Defenders** hold right-click on the planted charge for 10 s (5 s with a Defuse Kit) to defuse it. Moving or
    taking damage cancels.
 6. A round is won by killing the other team, by the charge exploding or being defused, or (defenders) when the
    clock runs out. First to **13** rounds wins; teams swap sides after round 12.
-7. Dead players watch as spectators until the next round. What you were carrying drops where you died.
+7. Dead players watch as spectators until the next round. What you were carrying drops where you died. Switching
+   side mid-round counts as dying; you play for your new side from the next round.
 
 ### Money
 

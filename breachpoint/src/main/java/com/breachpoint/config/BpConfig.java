@@ -43,8 +43,24 @@ public final class BpConfig {
             Breachpoint.LOGGER.error("Could not create {}", dir, e);
         }
         economy = read(dir.resolve("economy.json"), economyJson(EconomySettings.defaults()), BpConfig::parseEconomy, economy);
-        match = read(dir.resolve("match.json"), GSON.toJsonTree(MatchSettings.defaults()), j -> GSON.fromJson(j, MatchSettings.class), match);
+        match = read(dir.resolve("match.json"), GSON.toJsonTree(MatchSettings.defaults()), BpConfig::parseMatch, match);
         shop = read(dir.resolve("shop.json"), shopJson(defaultShop()), BpConfig::parseShop, shop);
+    }
+
+    /** match.json: missing values keep their defaults; every value must be at least 1. */
+    public static MatchSettings parseMatch(JsonElement j) {
+        JsonObject o = j.getAsJsonObject();
+        MatchSettings d = MatchSettings.defaults();
+        return new MatchSettings(positive(o, "buySeconds", d.buySeconds()), positive(o, "roundSeconds", d.roundSeconds()),
+                positive(o, "bombSeconds", d.bombSeconds()), positive(o, "roundEndSeconds", d.roundEndSeconds()),
+                positive(o, "roundsPerHalf", d.roundsPerHalf()), positive(o, "roundsToWin", d.roundsToWin()));
+    }
+
+    private static int positive(JsonObject o, String key, int fallback) {
+        if (!o.has(key)) return fallback;
+        int v = o.get(key).getAsInt();
+        if (v < 1) throw new IllegalArgumentException(key + " must be at least 1, was " + v);
+        return v;
     }
 
     private interface Parser<T> { T parse(JsonElement e) throws Exception; }
