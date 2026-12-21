@@ -1,0 +1,3 @@
+package com.breachpoint.core;
+
+public enum RoundEndReason { ATTACKERS_ELIMINATED, DEFENDERS_ELIMINATED, TIME_EXPIRED, BOMB_EXPLODED, BOMB_DEFUSED }
