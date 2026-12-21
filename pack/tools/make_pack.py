@@ -1,0 +1,174 @@
+"""Builds the Breachpoint modpack (.mrpack for Modrinth-format launchers) and the dedicated-server zip.
+
+Usage (from the repository root, after building both mods):
+    python3 pack/tools/make_pack.py
+Output: dist/Breachpoint-1.0.0.mrpack and dist/Breachpoint-server-1.0.0.zip
+
+Mods from Modrinth are pinned by version id below; their jars are downloaded once into pack/cache/ (for the server
+zip and for the hashes) and checked against the hashes Modrinth publishes.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import sys
+import urllib.request
+import zipfile
+from dataclasses import dataclass
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+NAME = "Breachpoint"
+VERSION = "1.0.0"
+MINECRAFT = "1.21.1"
+NEOFORGE = "21.1.268"
+
+# (Modrinth version id, server side): TaCZ 1.2.0-hotfix2, Simple Voice Chat 2.6.22, Sodium 0.8.15
+REMOTE = [
+    ("ynVt8gti", "required"),
+    ("2s7zUspF", "required"),
+    ("npJ9iftz", "unsupported"),
+]
+OURS = {
+    "mods/breachpoint-1.21.1-1.0.0.jar": ROOT / "breachpoint/build/libs/breachpoint-1.21.1-1.0.0.jar",
+    "mods/forcedtemplateworld-1.21.1-2.0.0.jar": ROOT / "forced-template-world/build/libs/forcedtemplateworld-1.21.1-2.0.0.jar",
+}
+CLIENT_ONLY_OURS = {"mods/forcedtemplateworld-1.21.1-2.0.0.jar"}  # the server gets the world already unzipped
+TEMPLATE = ROOT / "world/forcedtemplateworld.zip"
+
+SERVER_PROPERTIES = """\
+# Breachpoint server
+level-name=world
+gamemode=adventure
+force-gamemode=true
+difficulty=normal
+pvp=true
+allow-flight=true
+spawn-protection=0
+enable-command-block=false
+spawn-monsters=false
+spawn-animals=false
+spawn-npcs=false
+max-players=20
+motd=Breachpoint
+"""
+
+SERVER_README = f"""\
+Breachpoint server {VERSION} (Minecraft {MINECRAFT}, NeoForge {NEOFORGE})
+
+1. Install Java 21.
+2. Download the NeoForge {NEOFORGE} installer:
+   https://maven.neoforged.net/releases/net/neoforged/neoforge/{NEOFORGE}/neoforge-{NEOFORGE}-installer.jar
+3. In this folder run:  java -jar neoforge-{NEOFORGE}-installer.jar --installServer
+4. Read the Minecraft EULA (https://aka.ms/MinecraftEULA) and set eula=true in eula.txt.
+5. Start the server with run.sh (Linux/macOS) or run.bat (Windows).
+6. In the console, make yourself an operator:  op <your name>
+
+The world in world/ already has the lobby and two arenas (dustline, foundry).
+Players join a team with the signs in the lobby; an op starts a match with  /bp start dustline
+Simple Voice Chat needs UDP port 24454 open as well as the game port.
+"""
+
+
+@dataclass(frozen=True)
+class ModFile:
+    path: str  # inside the instance, e.g. mods/tacz.jar
+    url: str
+    sha1: str
+    sha512: str
+    size: int
+    local: Path
+    client: str = "required"
+    server: str = "required"
+
+
+def hashes(p: Path) -> tuple[str, str, int]:
+    body = p.read_bytes()
+    return hashlib.sha1(body).hexdigest(), hashlib.sha512(body).hexdigest(), len(body)
+
+
+def mod_from_file(local: Path, url: str, client: str = "required", server: str = "required") -> ModFile:
+    sha1, sha512, size = hashes(local)
+    return ModFile(f"mods/{local.name}", url, sha1, sha512, size, local, client, server)
+
+
+def index(mods: list[ModFile]) -> dict:
+    return {
+        "formatVersion": 1,
+        "game": "minecraft",
+        "versionId": VERSION,
+        "name": NAME,
+        "summary": "Round-based tactical PvP with TaCZ guns: buy, plant, defuse.",
+        "files": [{
+            "path": m.path,
+            "hashes": {"sha1": m.sha1, "sha512": m.sha512},
+            "env": {"client": m.client, "server": m.server},
+            "downloads": [m.url],
+            "fileSize": m.size,
+        } for m in mods],
+        "dependencies": {"minecraft": MINECRAFT, "neoforge": NEOFORGE},
+    }
+
+
+def build_mrpack(out: Path, mods: list[ModFile], ours: dict[str, Path], template: Path) -> None:
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("modrinth.index.json", json.dumps(index(mods), indent=2))
+        for path, local in ours.items():
+            z.write(local, f"overrides/{path}")
+        z.write(template, "overrides/config/forcedtemplateworld.zip")
+
+
+def build_server_zip(out: Path, mods: list[ModFile], ours: dict[str, Path], template: Path) -> None:
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for m in mods:
+            if m.server != "unsupported":
+                z.write(m.local, m.path)
+        for path, local in ours.items():
+            if path not in CLIENT_ONLY_OURS:
+                z.write(local, path)
+        with zipfile.ZipFile(template) as t:
+            for name in t.namelist():
+                rel = name.split("/", 1)[1] if "/" in name else ""
+                if rel and not name.endswith("/"):
+                    z.writestr(f"world/{rel}", t.read(name))
+        z.writestr("server.properties", SERVER_PROPERTIES)
+        z.writestr("eula.txt", "# Set to true once you have read https://aka.ms/MinecraftEULA\neula=false\n")
+        z.writestr("README.txt", SERVER_README)
+
+
+def get(url: str) -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": f"breachpoint-pack-builder/{VERSION}"})
+    with urllib.request.urlopen(req) as r:
+        return r.read()
+
+
+def fetch(version_id: str, server: str, cache: Path) -> ModFile:
+    """The version's primary file, downloaded into cache once and checked against Modrinth's sha512."""
+    v = json.loads(get(f"https://api.modrinth.com/v2/version/{version_id}"))
+    f = next(f for f in v["files"] if f["primary"])
+    local = cache / f["filename"]
+    if not local.exists() or hashes(local)[1] != f["hashes"]["sha512"]:
+        cache.mkdir(parents=True, exist_ok=True)
+        local.write_bytes(get(f["url"]))
+    m = mod_from_file(local, f["url"], server=server)
+    if m.sha512 != f["hashes"]["sha512"] or m.sha1 != f["hashes"]["sha1"]:
+        raise SystemExit(f"hash mismatch for {f['filename']}")
+    return m
+
+
+def main() -> None:
+    missing = [p for p in [*OURS.values(), TEMPLATE] if not p.exists()]
+    if missing:
+        sys.exit("build first, missing: " + ", ".join(map(str, missing)))
+    mods = [fetch(vid, server, ROOT / "pack/cache") for vid, server in REMOTE]
+    dist = ROOT / "dist"
+    build_mrpack(dist / f"{NAME}-{VERSION}.mrpack", mods, OURS, TEMPLATE)
+    build_server_zip(dist / f"{NAME}-server-{VERSION}.zip", mods, OURS, TEMPLATE)
+    for p in sorted(dist.iterdir()):
+        print(f"{p.relative_to(ROOT)}  {p.stat().st_size // 1024} KiB")
+
+
+if __name__ == "__main__":
+    main()

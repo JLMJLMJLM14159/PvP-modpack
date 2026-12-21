@@ -29,7 +29,9 @@ public final class MatchEvents {
             if (e.getEntity() instanceof ServerPlayer p) MatchManager.get().ifPresent(m -> m.onLeave(p));
         });
         bus.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
-            if (e.getEntity() instanceof ServerPlayer p) MatchManager.get().ifPresent(m -> m.onJoin(p));
+            if (!(e.getEntity() instanceof ServerPlayer p)) return;
+            Lobby.onLogin(p);
+            MatchManager.get().ifPresent(m -> m.onJoin(p));
         });
         bus.addListener(MatchEvents::onDeath);
         bus.addListener(MatchEvents::onIncomingDamage);

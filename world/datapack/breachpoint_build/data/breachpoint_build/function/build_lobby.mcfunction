@@ -23,4 +23,4 @@ setblock -1006 66 0 minecraft:birch_wall_sign[facing=east]{is_waxed:1b,front_tex
 setblock -1006 66 -2 minecraft:birch_wall_sign[facing=east]{is_waxed:1b,front_text:{messages:['{"text":"First to 13","bold":true}','{"text":"rounds wins."}','{"text":"Sides swap"}','{"text":"after round 12"}']}}
 setblock -994 67 0 minecraft:spruce_wall_sign[facing=west]{is_waxed:1b,front_text:{messages:['{"text":"ARENAS","bold":true}','{"text":"dustline"}','{"text":"foundry"}','{"text":"/bp start <name>","color":"dark_gray"}']}}
 execute positioned -1000.5 65 3.5 rotated 180 0 run bp lobby set
-setworldspawn -1000 65 3
+setworldspawn -1000 65 3 180

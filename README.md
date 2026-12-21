@@ -1,0 +1,98 @@
+# Breachpoint
+
+A tactical, round-based PvP modpack for **Minecraft 1.21.1 (NeoForge)**. Two teams of up to 5 fight over two bomb
+sites. Attackers plant the Breach Charge; defenders stop them or defuse it. You earn money every round and spend it
+on guns ([Timeless and Classics Zero](https://modrinth.com/mod/timeless-and-classics-zero)), armor and grenades.
+
+## What's in the pack
+
+| Mod | Why |
+|---|---|
+| Breachpoint | the game mode: teams, rounds, economy, buy menu, Breach Charge, grenades, HUD |
+| Forced Template World | every new world is a copy of the Breachpoint map (lobby + 2 arenas) |
+| Timeless and Classics Zero | the guns |
+| Simple Voice Chat | proximity voice |
+| Sodium | performance (client only) |
+
+## Install
+
+**Players (singleplayer / joining a server):** import `Breachpoint-1.0.0.mrpack` into a launcher that reads Modrinth
+packs (Modrinth App, Prism Launcher, ATLauncher). Create a new world: it opens straight into the lobby.
+
+**Server:** unzip `Breachpoint-server-1.0.0.zip` and follow its `README.txt` (install NeoForge 21.1.268, accept the
+EULA, run). The world is already built. Open UDP 24454 for voice chat.
+
+## How to play
+
+1. In the lobby, right-click a sign: **Attackers**, **Defenders** or **Any team** (or `/bp join attackers|defenders|auto`).
+2. An operator starts a match: `/bp start dustline` or `/bp start foundry`.
+3. **Buy phase** (20 s): you're frozen in spawn. Press **B** to open the buy menu (keys 1–8 switch category).
+4. **Attackers** carry the Breach Charge (one random attacker gets it). Hold right-click on site A or B for 4 s to
+   plant it. It explodes after 40 s.
+5. **Defenders** hold right-click on the planted charge for 10 s (5 s with a Defuse Kit) to defuse it. Moving or
+   taking damage cancels.
+6. A round is won by killing the other team, by the charge exploding or being defused, or (defenders) when the
+   clock runs out. First to **13** rounds wins; teams swap sides after round 12.
+7. Dead players watch as spectators until the next round. What you were carrying drops where you died.
+
+### Money
+
+You start with $800 (cap $9,000). Round win: $3,250 (or $3,500 by charge). Round loss: $1,400, +$500 for each loss
+in a row, up to $3,400. Planting: +$800 for every attacker, +$300 for the planter. Kills pay by weapon: pistol $300,
+SMG $600, shotgun $900, rifle $300, sniper $100, knife $1,500, grenade $300. Killing a teammate costs $300.
+
+### Buy menu
+
+Pistols, SMGs, shotguns, rifles (AK-47 attackers only, M4A1 defenders only), snipers, heavy, gear (Kevlar,
+Kevlar + Helmet, Defuse Kit for defenders) and grenades (carry one frag, one smoke and two flashbangs).
+Buying a second primary replaces the one you hold. You can only buy in your spawn during the buy phase.
+
+## Commands
+
+| Command | Who | |
+|---|---|---|
+| `/bp join attackers\|defenders\|auto\|spectators` | everyone | pick a side |
+| `/bp status` | everyone | score, round, phase |
+| `/bp lobby tp` | everyone | back to the lobby |
+| `/bp start <arena> [mode]` | op | start a match (mode `bomb`, the default) |
+| `/bp stop` | op | end the match |
+| `/bp lobby set` | op | lobby spawn = where you stand, facing where you look |
+| `/bp arena …` | op | make and edit arenas (below) |
+
+## Making your own arena
+
+Build it anywhere in the world, then:
+
+```
+/bp arena create mymap
+/bp arena bounds mymap <x1 y1 z1> <x2 y2 z2>       anything outside counts as out of the arena
+/bp arena site mymap A <x1 y1 z1> <x2 y2 z2>       and B
+/bp arena buyzone mymap attackers <x1 y1 z1> <x2 y2 z2>   and defenders
+/bp arena spawn mymap attackers                     where you stand; repeat for up to 5 per side
+/bp arena info mymap                                says what's missing, or "Ready for bomb"
+```
+
+`/bp arena clearspawns`, `/bp arena delete` and `/bp arena list` do what they say. The two built-in arenas come from
+`world/tools/make_world.py`; see [world/README.md](world/README.md) to change them.
+
+## Settings
+
+The server writes its settings on first start to `config/breachpoint/`:
+
+- `match.json` — buy time, round time, charge timer, rounds per half, rounds to win.
+- `economy.json` — every money value above.
+- `shop.json` — what's for sale: name, category, price, team, TaCZ item id, spare magazines.
+
+A broken file is reported in the log and the defaults are used. Restart the server after editing.
+
+## Building from source
+
+```
+cd forced-template-world && ./gradlew build
+cd breachpoint && ./gradlew test runGameTestServer build
+python3 -m pytest world/tools pack/tools
+python3 pack/tools/make_pack.py          # dist/Breachpoint-1.0.0.mrpack and the server zip
+```
+
+Releases: push a tag `v<version>`; the workflow in `.github/workflows/release.yml` builds and publishes everything,
+with the text from `release-notes/breachpoint-<version>.md`.

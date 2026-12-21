@@ -90,3 +90,9 @@ def test_output_is_deterministic(tmp_path):
     assert fa == fb and fa
     for rel in fa:
         assert (a / rel).read_bytes() == (b / rel).read_bytes(), rel
+
+
+def test_new_players_spawn_facing_the_join_signs():
+    lines = mw.functions()["build_lobby"]
+    spawn = next(l for l in lines if l.startswith("setworldspawn "))
+    assert spawn.split()[4] == "180"  # yaw 180 faces north, where the signs are

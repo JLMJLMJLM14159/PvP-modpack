@@ -1,1 +1,5 @@
 .superpowers/
+dist/
+pack/cache/
+__pycache__/
+.pytest_cache/

@@ -352,7 +352,7 @@ def build_lobby() -> list[str]:
     out.append(sign(x2 - 1, y + 3, LOBBY_Z, "west", [text("ARENAS", bold=True), text("dustline"), text("foundry"), text("/bp start <name>", color="dark_gray")], wood="spruce"))
     sx, sy, sz = LOBBY_SPAWN
     out.append(f"execute positioned {sx}.5 {sy} {sz}.5 rotated 180 0 run bp lobby set")
-    out.append(f"setworldspawn {sx} {sy} {sz}")
+    out.append(f"setworldspawn {sx} {sy} {sz} 180")
     return out
 
 
