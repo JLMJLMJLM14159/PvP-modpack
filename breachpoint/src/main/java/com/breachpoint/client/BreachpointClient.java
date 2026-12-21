@@ -29,6 +29,7 @@ public final class BreachpointClient {
         });
         Net.onShopState = ShopScreen::onState;
         modBus.addListener(HudOverlay::register);
+        HudOverlay.chargeIcon = () -> new net.minecraft.world.item.ItemStack(com.breachpoint.BpItems.BREACH_CHARGE.get());
         com.breachpoint.net.HudNet.onHud = ClientState::onHud;
         com.breachpoint.net.HudNet.onKill = KillFeed::onKill;
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) -> ClientState.onHud(com.breachpoint.net.HudSyncPayload.NONE));

@@ -1,4 +1,7 @@
 {
   "key.categories.breachpoint": "Breachpoint",
-  "key.breachpoint.shop": "Buy menu"
+  "key.breachpoint.shop": "Buy menu",
+  "item.breachpoint.breach_charge": "Breach Charge",
+  "item.breachpoint.defuse_kit": "Defuse Kit",
+  "block.breachpoint.charge_block": "Breach Charge"
 }

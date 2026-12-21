@@ -52,6 +52,14 @@ public final class MatchCommands {
             m.get().stop();
             return 1;
         }));
+        // dev-only (-Dbreachpoint.solo=true): plant a charge where you stand, to test defusing alone
+        bp.then(literal("devplant").requires(src -> src.hasPermission(2) && MatchManager.soloAllowed()).executes(ctx -> {
+            var m = MatchManager.get();
+            if (m.isEmpty()) return 0;
+            String err = com.breachpoint.bomb.BombService.devPlant(m.get(), ctx.getSource().getPlayerOrException());
+            ctx.getSource().sendSuccess(() -> Component.literal(err.isEmpty() ? "Charge planted" : err), false);
+            return err.isEmpty() ? 1 : 0;
+        }));
         bp.then(literal("status").executes(ctx -> {
             var m = MatchManager.get();
             if (m.isEmpty()) {

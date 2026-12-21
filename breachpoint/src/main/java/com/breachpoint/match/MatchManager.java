@@ -36,6 +36,8 @@ public final class MatchManager {
     public static Consumer<KillInfo> killFeed = MatchManager::chatFeed;
     /** Called after every change the HUD shows (phase, clock, money, alive). */
     public static Consumer<MatchManager> onUpdate = m -> {};
+    /** Runs when a player in the match dies or leaves, before their inventory is dropped and cleared. */
+    public static final List<java.util.function.BiConsumer<MatchManager, ServerPlayer>> BEFORE_DEATH_DROP = new ArrayList<>();
 
     public final MinecraftServer server;
     public final Arena arena;
@@ -179,6 +181,7 @@ public final class MatchManager {
         if (!alive.remove(id)) return;
         Side vSide = sides.get(id);
         KillCredit.Hit hit = cause != null ? cause : credit.creditFor(id, server.overworld().getGameTime()).orElse(null);
+        for (var h : BEFORE_DEATH_DROP) h.accept(this, victim);
         dropAndClear(victim);
         victim.setGameMode(GameType.SPECTATOR);
         PlayerRules.heal(victim);

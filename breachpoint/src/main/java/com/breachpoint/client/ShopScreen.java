@@ -108,8 +108,7 @@ public final class ShopScreen extends Screen {
             String price = "$" + NumberFormat.getIntegerInstance(Locale.US).format(e.price());
             g.drawString(font, price, x0 + rowW - 6 - font.width(price), y + 7, ok ? 0x7CFC00 : (r == PurchaseResult.NOT_ENOUGH_MONEY ? 0xC05050 : 0x6A7078));
             if (!ok && r != PurchaseResult.NOT_ENOUGH_MONEY) {
-                String why = ShopService.describe(r).getString();
-                if (r == PurchaseResult.WRONG_TEAM) why = e.team().map(t -> t == Side.ATTACKERS ? "Attackers only" : "Defenders only").orElse(why);
+                String why = shortReason(e, r);
                 g.drawString(font, why, x0 + rowW - 6 - font.width(price) - 8 - font.width(why), y + 7, 0x8A6A40);
             }
             if (hover && !ok) tooltip = ShopService.describe(r);
@@ -122,6 +121,19 @@ public final class ShopScreen extends Screen {
                 : !state.inZone() ? "Go back to your spawn to buy" : "Click to buy   1-8: category   B / Esc: close";
         g.drawString(font, footer, left + 8, top + H - 14, state.message().isEmpty() ? 0x8090A0 : 0xFFD060);
         if (tooltip != null) g.renderTooltip(font, tooltip, mx, my);
+    }
+
+    /** A row label short enough to sit between the name and the price; the footer and tooltip give the full reason. */
+    private static String shortReason(ShopEntry e, PurchaseResult r) {
+        return switch (r) {
+            case WRONG_TEAM -> e.team().map(t -> t == Side.ATTACKERS ? "Attackers only" : "Defenders only").orElse("Other team");
+            case ALREADY_OWNED -> "Owned";
+            case CARRY_LIMIT -> "Limit reached";
+            case NOT_IN_BUY_ZONE -> "Not in spawn";
+            case NOT_BUY_TIME -> "Buy time over";
+            case DEAD -> "Dead";
+            default -> "";
+        };
     }
 
     private static boolean in(double mx, double my, int x, int y, int w, int h) { return mx >= x && mx < x + w && my >= y && my < y + h; }
