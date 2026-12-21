@@ -28,6 +28,7 @@ public final class HudOverlay {
 
     public static void register(RegisterGuiLayersEvent e) {
         e.registerAbove(VanillaGuiLayers.HOTBAR, ID, HudOverlay::render);
+        e.registerAboveAll(ResourceLocation.fromNamespaceAndPath(Breachpoint.MOD_ID, "flash"), (g, dt) -> flashOverlay(g));
     }
 
     static void render(GuiGraphics g, DeltaTracker dt) {
@@ -77,6 +78,16 @@ public final class HudOverlay {
         }
 
         KillFeed.render(g, font, w);
+    }
+
+    /** White screen after a flashbang: solid for the first 40%, then fading out. */
+    static void flashOverlay(GuiGraphics g) {
+        if (ClientState.flashMs <= 0) return;
+        double t = (System.currentTimeMillis() - ClientState.flashAt) / (double) ClientState.flashMs;
+        if (t >= 1) return;
+        double alpha = t < 0.4 ? 1 : 1 - (t - 0.4) / 0.6;
+        int a = (int) Math.round(alpha * 255);
+        g.fill(0, 0, g.guiWidth(), g.guiHeight(), (a << 24) | 0xFFFFFF);
     }
 
     private static void scoreBox(GuiGraphics g, Font font, int x, int y, int w, String label, int score, int color, boolean labelFirst) {

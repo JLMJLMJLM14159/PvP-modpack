@@ -36,6 +36,14 @@ public class Breachpoint {
         com.breachpoint.bomb.BombService.registerEvents();
         ShopService.MAKERS.put("defuse_kit", e -> new net.minecraft.world.item.ItemStack(BpItems.DEFUSE_KIT.get()));
         ShopService.isDefuseKit = st -> st.is(BpItems.DEFUSE_KIT.get());
+        ShopService.MAKERS.put("grenade", e -> com.breachpoint.grenade.GrenadeKind.byId(e.itemId())
+                .map(k -> new net.minecraft.world.item.ItemStack(BpItems.grenadeItem(k))).orElse(net.minecraft.world.item.ItemStack.EMPTY));
+        ShopService.grenadeKind = st -> st.getItem() instanceof com.breachpoint.grenade.GrenadeItem g ? java.util.Optional.of(g.kind.id) : java.util.Optional.empty();
+        MatchManager.DROP_ON_DEATH.add(st -> st.getItem() instanceof com.breachpoint.grenade.GrenadeItem);
+        MatchManager.CLEAR_ON_ROUND_START.add(com.breachpoint.grenade.GrenadeEntity.class);
+        com.breachpoint.net.HudNet.smokes = () -> com.breachpoint.grenade.GrenadeEntity.activeSmokes().stream()
+                .map(g -> new com.breachpoint.net.HudSyncPayload.Smoke(g.smokeCentre().x, g.smokeCentre().y, g.smokeCentre().z,
+                        (float) com.breachpoint.grenade.GrenadeEntity.SMOKE_RADIUS)).toList();
         if (FMLEnvironment.dist == Dist.CLIENT) com.breachpoint.client.BreachpointClient.init(modBus);
         com.breachpoint.net.HudNet.install();
         ShopService.afterPurchase = p -> MatchManager.get().ifPresent(com.breachpoint.net.HudNet::sync);

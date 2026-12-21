@@ -32,6 +32,11 @@ public final class BreachpointClient {
         HudOverlay.chargeIcon = () -> new net.minecraft.world.item.ItemStack(com.breachpoint.BpItems.BREACH_CHARGE.get());
         com.breachpoint.net.HudNet.onHud = ClientState::onHud;
         com.breachpoint.net.HudNet.onKill = KillFeed::onKill;
+        com.breachpoint.net.HudNet.onFlash = ClientState::onFlash;
+        modBus.addListener((net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers e) ->
+                e.registerEntityRenderer(com.breachpoint.BpItems.GRENADE.get(), net.minecraft.client.renderer.entity.ThrownItemRenderer::new));
+        NeoForge.EVENT_BUS.addListener(SmokeTags::onNameTag);
+        NeoForge.EVENT_BUS.addListener(SmokeClouds::tick);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) -> ClientState.onHud(com.breachpoint.net.HudSyncPayload.NONE));
     }
 }

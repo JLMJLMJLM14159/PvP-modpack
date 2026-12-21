@@ -96,11 +96,68 @@ def defuse_kit():
     return im
 
 
+OLIVE = (92, 104, 60, 255)
+OLIVE_D = (62, 72, 40, 255)
+WHITE = (232, 232, 236, 255)
+STEEL = (120, 130, 140, 255)
+
+
+def grenade_body(im, body, dark):
+    """A round grenade with a lever and pin, shared by the three kinds."""
+    for y in range(5, 15):
+        for x in range(3, 13):
+            if (x - 7.5) ** 2 / 25 + (y - 9.5) ** 2 / 25 <= 1:
+                im.putpixel((x, y), body)
+    for y in range(5, 15):
+        for x in range(3, 13):
+            if im.getpixel((x, y)) == body and (x - 7.5) ** 2 / 25 + (y - 9.5) ** 2 / 25 > 0.7:
+                im.putpixel((x, y), dark)
+    rect(im, 6, 2, 9, 4, STEEL)          # fuse head
+    rect(im, 9, 3, 11, 8, LIGHT)         # lever
+    rect(im, 4, 1, 5, 2, YELLOW)         # pin ring
+    im.putpixel((5, 3), YELLOW)
+
+
+def frag_grenade():
+    im = img()
+    grenade_body(im, OLIVE, OLIVE_D)
+    for x in (5, 8):
+        for y in (8, 11):
+            im.putpixel((x, y), OLIVE_D)
+    return im
+
+
+def smoke_grenade():
+    im = img()
+    rect(im, 4, 4, 11, 14, GREY)        # canister
+    outline(im, 4, 4, 11, 14, DARK)
+    rect(im, 5, 7, 10, 8, WHITE)         # band
+    rect(im, 6, 2, 9, 3, STEEL)
+    rect(im, 9, 3, 11, 7, LIGHT)
+    rect(im, 4, 1, 5, 2, YELLOW)
+    return im
+
+
+def flashbang():
+    im = img()
+    rect(im, 5, 4, 10, 14, STEEL)
+    outline(im, 5, 4, 10, 14, DARK)
+    for y in range(6, 14, 2):
+        rect(im, 6, y, 9, y, WHITE)       # vents
+    rect(im, 6, 2, 9, 3, LIGHT)
+    rect(im, 9, 3, 11, 7, LIGHT)
+    rect(im, 4, 1, 5, 2, YELLOW)
+    return im
+
+
 def main():
     (OUT / "item").mkdir(parents=True, exist_ok=True)
     (OUT / "block").mkdir(parents=True, exist_ok=True)
     breach_charge().save(OUT / "item" / "breach_charge.png")
     defuse_kit().save(OUT / "item" / "defuse_kit.png")
+    frag_grenade().save(OUT / "item" / "frag_grenade.png")
+    smoke_grenade().save(OUT / "item" / "smoke_grenade.png")
+    flashbang().save(OUT / "item" / "flashbang.png")
     charge_top().save(OUT / "block" / "charge_block_top.png")
     charge_side().save(OUT / "block" / "charge_block_side.png")
 

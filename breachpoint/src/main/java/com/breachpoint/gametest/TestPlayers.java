@@ -37,7 +37,19 @@ final class TestPlayers {
         channel.attr(ChannelAttributes.ADHOC_CHANNELS).set(new AllChannels());
         h.getLevel().getServer().getPlayerList().placeNewPlayer(c, p, cookie);
         p.setGameMode(GameType.SURVIVAL);
+        noSpawnProtection(p);
         return p;
+    }
+
+    /** Real players lose the 3 s spawn protection by ticking; fake ones don't tick, so take it away here. */
+    private static void noSpawnProtection(ServerPlayer p) {
+        try {
+            var f = ServerPlayer.class.getDeclaredField("spawnInvulnerableTime");
+            f.setAccessible(true);
+            f.setInt(p, 0);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     static void leave(ServerPlayer p) {

@@ -47,9 +47,22 @@ public class MatchGameTests {
         ServerPlayer def = TestPlayers.join(h, "def");
         Teams.put(atk, Side.ATTACKERS);
         Teams.put(def, Side.DEFENDERS);
+        h.getLevel().getServer().setPvpAllowed(true); // a PvP server; the game test server has it off
         Optional<String> err = MatchManager.start(h.getLevel().getServer(), arena(h), BOMB, false);
         if (err.isPresent()) throw new AssertionError("start failed: " + err.get());
         return new Setup(atk, def, MatchManager.get().orElseThrow());
+    }
+
+    /** Runs a test body on a Peaceful server (common for PvP servers: no mobs), then puts the difficulty back. */
+    static void peaceful(GameTestHelper h, Runnable body) {
+        var server = h.getLevel().getServer();
+        var before = server.getWorldData().getDifficulty();
+        server.setDifficulty(net.minecraft.world.Difficulty.PEACEFUL, true);
+        try {
+            body.run();
+        } finally {
+            server.setDifficulty(before, true);
+        }
     }
 
     static void cleanup(GameTestHelper h, ServerPlayer... players) {

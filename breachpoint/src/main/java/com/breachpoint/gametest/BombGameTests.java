@@ -152,7 +152,12 @@ public class BombGameTests {
             var floor = h.getLevel().getBlockState(charge.below()).getBlock();
             Vec3 near = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(13, 1, 12))); // 10 blocks from the charge
             s.def().teleportTo(near.x, near.y, near.z);
-            for (int i = 0; i < 40 * 20 + 2; i++) s.m().tick();
+            // the planter runs to the far corner: ~18 blocks away, hurt but alive
+            Vec3 far = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(0, 1, 15)));
+            s.atk().teleportTo(far.x, far.y, far.z);
+            peaceful(h, () -> { for (int i = 0; i < 40 * 20 + 2; i++) s.m().tick(); });
+            check(s.m().isAlive(s.atk().getUUID()), "attacker 18 blocks away survives");
+            check(s.atk().getHealth() < 20, "but is hurt, health " + s.atk().getHealth());
             eq(BombState.EXPLODED, s.m().bomb(), "bomb state");
             eq(1, s.m().flow.score(Side.ATTACKERS), "attackers win");
             check(!s.m().isAlive(s.def().getUUID()), "defender 10 blocks away is dead");

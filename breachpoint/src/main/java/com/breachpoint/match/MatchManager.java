@@ -38,6 +38,8 @@ public final class MatchManager {
     public static Consumer<MatchManager> onUpdate = m -> {};
     /** Runs when a player in the match dies or leaves, before their inventory is dropped and cleared. */
     public static final List<java.util.function.BiConsumer<MatchManager, ServerPlayer>> BEFORE_DEATH_DROP = new ArrayList<>();
+    /** Entities inside the arena removed at the start of each round (dropped items, grenades). */
+    public static final List<Class<? extends net.minecraft.world.entity.Entity>> CLEAR_ON_ROUND_START = new ArrayList<>(List.of(ItemEntity.class));
 
     public final MinecraftServer server;
     public final Arena arena;
@@ -277,7 +279,9 @@ public final class MatchManager {
         liveSecondsElapsed = 0;
         credit.clear();
         ServerLevel level = server.overworld();
-        if (arena.bounds != null) level.getEntitiesOfClass(ItemEntity.class, arena.bounds.aabb()).forEach(ItemEntity::discard);
+        if (arena.bounds != null) {
+            for (var type : CLEAR_ON_ROUND_START) level.getEntitiesOfClass(type, arena.bounds.aabb()).forEach(net.minecraft.world.entity.Entity::discard);
+        }
         alive.clear();
         for (Side s : Side.values()) {
             List<ServerPlayer> players = online(s);

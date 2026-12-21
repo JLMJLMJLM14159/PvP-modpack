@@ -258,7 +258,7 @@ public final class BombService {
             if (!m.isAlive(p.getUUID())) continue;
             double dist = p.position().distanceTo(c);
             if (dist <= KILL_RADIUS) m.onDeath(p, null, "Breach Charge");
-            else if (dist < DAMAGE_RADIUS) p.hurt(level.damageSources().explosion(null, null), (float) (EDGE_DAMAGE * (DAMAGE_RADIUS - dist) / (DAMAGE_RADIUS - KILL_RADIUS)));
+            else if (dist < DAMAGE_RADIUS) p.hurt(com.breachpoint.BpDamage.source(level, com.breachpoint.BpDamage.BREACH_CHARGE, null, null), (float) (EDGE_DAMAGE * (DAMAGE_RADIUS - dist) / (DAMAGE_RADIUS - KILL_RADIUS)));
         }
     }
 

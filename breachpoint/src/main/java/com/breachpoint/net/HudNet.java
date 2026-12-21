@@ -22,12 +22,14 @@ public final class HudNet {
     /** Client-side handlers, set by the client setup. */
     public static Consumer<HudSyncPayload> onHud = p -> {};
     public static Consumer<KillFeedPayload> onKill = p -> {};
+    public static Consumer<FlashPayload> onFlash = p -> {};
     /** Smoke clouds to send with the HUD (filled in by the grenades). */
     public static Supplier<List<HudSyncPayload.Smoke>> smokes = List::of;
 
     static void register(PayloadRegistrar r) {
         r.playToClient(HudSyncPayload.TYPE, HudSyncPayload.CODEC, (p, ctx) -> onHud.accept(p));
         r.playToClient(KillFeedPayload.TYPE, KillFeedPayload.CODEC, (p, ctx) -> onKill.accept(p));
+        r.playToClient(FlashPayload.TYPE, FlashPayload.CODEC, (p, ctx) -> onFlash.accept(p));
     }
 
     /** Hooks the HUD into the match. Called once at mod setup. */

@@ -3,5 +3,12 @@
   "key.breachpoint.shop": "Buy menu",
   "item.breachpoint.breach_charge": "Breach Charge",
   "item.breachpoint.defuse_kit": "Defuse Kit",
-  "block.breachpoint.charge_block": "Breach Charge"
+  "block.breachpoint.charge_block": "Breach Charge",
+  "death.attack.breachpoint.grenade": "%1$s was blown up by a grenade",
+  "death.attack.breachpoint.grenade.player": "%1$s was blown up by %2$s's grenade",
+  "death.attack.breachpoint.breach_charge": "%1$s was caught in the Breach Charge blast",
+  "item.breachpoint.frag_grenade": "Frag Grenade",
+  "item.breachpoint.smoke_grenade": "Smoke Grenade",
+  "item.breachpoint.flashbang": "Flashbang",
+  "entity.breachpoint.grenade": "Grenade"
 }
