@@ -1,0 +1,74 @@
+package com.breachpoint.match;
+
+import com.breachpoint.config.BpConfig;
+import com.breachpoint.core.ShopEntry;
+import com.breachpoint.core.WeaponCategory;
+import com.tacz.guns.api.event.common.EntityHurtByGunEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.DamageTypeTags;
+import net.neoforged.fml.LogicalSide;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+
+/** Wires game events to the running match. */
+public final class MatchEvents {
+    private MatchEvents() {}
+
+    public static void register() {
+        var bus = NeoForge.EVENT_BUS;
+        bus.addListener((ServerTickEvent.Post e) -> MatchManager.get().ifPresent(MatchManager::tick));
+        bus.addListener((ServerStoppingEvent e) -> MatchManager.get().ifPresent(MatchManager::stop));
+        bus.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> {
+            if (e.getEntity() instanceof ServerPlayer p) MatchManager.get().ifPresent(m -> m.onLeave(p));
+        });
+        bus.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
+            if (e.getEntity() instanceof ServerPlayer p) MatchManager.get().ifPresent(m -> m.onJoin(p));
+        });
+        bus.addListener(MatchEvents::onDeath);
+        bus.addListener(MatchEvents::onIncomingDamage);
+        bus.addListener(MatchEvents::onGunHit);
+    }
+
+    /** Players in a match never really die: they become spectators until the next round. */
+    private static void onDeath(LivingDeathEvent e) {
+        if (!(e.getEntity() instanceof ServerPlayer p)) return;
+        MatchManager.get().ifPresent(m -> {
+            if (!m.isAlive(p.getUUID())) return;
+            e.setCanceled(true);
+            m.onDeath(p, null);
+        });
+    }
+
+    private static void onIncomingDamage(LivingIncomingDamageEvent e) {
+        if (!(e.getEntity() instanceof ServerPlayer victim)) return;
+        MatchManager.get().ifPresent(m -> {
+            if (!m.isAlive(victim.getUUID())) return;
+            if (!(e.getSource().getEntity() instanceof ServerPlayer attacker) || attacker == victim) return;
+            boolean explosion = e.getSource().is(DamageTypeTags.IS_EXPLOSION);
+            // No friendly fire from guns or knives; grenades still hurt teammates.
+            if (!explosion && m.sideOf(attacker.getUUID()).equals(m.sideOf(victim.getUUID()))) {
+                e.setCanceled(true);
+                return;
+            }
+            if (e.getSource().getDirectEntity() == attacker) {
+                m.credit.record(victim.getUUID(), new KillCredit.Hit(attacker.getUUID(), WeaponCategory.MELEE,
+                        Component.literal("Knife"), false, victim.level().getGameTime()));
+            }
+        });
+    }
+
+    private static void onGunHit(EntityHurtByGunEvent.Pre e) {
+        if (e.getLogicalSide() != LogicalSide.SERVER) return;
+        if (!(e.getHurtEntity() instanceof ServerPlayer victim) || !(e.getAttacker() instanceof ServerPlayer attacker)) return;
+        MatchManager.get().ifPresent(m -> {
+            WeaponCategory cat = BpConfig.entryForGun(e.getGunId().toString()).map(ShopEntry::killCategory).orElse(WeaponCategory.RIFLE);
+            Component name = attacker.getMainHandItem().getHoverName();
+            m.credit.record(victim.getUUID(), new KillCredit.Hit(attacker.getUUID(), cat, name, e.isHeadShot(), victim.level().getGameTime()));
+        });
+    }
+}

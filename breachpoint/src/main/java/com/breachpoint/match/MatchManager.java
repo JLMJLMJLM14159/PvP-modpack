@@ -1,0 +1,384 @@
+package com.breachpoint.match;
+
+import com.breachpoint.Breachpoint;
+import com.breachpoint.arena.Arena;
+import com.breachpoint.arena.ArenaStore;
+import com.breachpoint.arena.Spawn;
+import com.breachpoint.config.BpConfig;
+import com.breachpoint.core.*;
+import com.breachpoint.mode.ModeHooks;
+import com.breachpoint.mode.ModeRegistry;
+import com.breachpoint.shop.GunItems;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+
+import javax.annotation.Nullable;
+import java.util.*;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+
+/** The one running match on a server: applies what MatchFlow decides to the players and the world. */
+public final class MatchManager {
+    private static @Nullable MatchManager current;
+
+    /** Items a dead player drops for others to pick up (guns; grenades and the charge add themselves). */
+    public static final List<Predicate<ItemStack>> DROP_ON_DEATH = new ArrayList<>(List.of(GunItems::isGun));
+    /** Where kill feed lines go; the HUD replaces this. */
+    public static Consumer<KillInfo> killFeed = MatchManager::chatFeed;
+    /** Called after every change the HUD shows (phase, clock, money, alive). */
+    public static Consumer<MatchManager> onUpdate = m -> {};
+
+    public final MinecraftServer server;
+    public final Arena arena;
+    public final MatchFlow flow;
+    public final Economy economy;
+    public final ModeHooks hooks;
+    public final KillCredit credit = new KillCredit();
+    private final Map<UUID, Side> sides = new LinkedHashMap<>();
+    private final Set<UUID> alive = new HashSet<>();
+    private final PlayerRules.SavedRules savedRules;
+    private final boolean solo;
+    private BombState bomb = BombState.NOT_PLANTED;
+    private boolean bombWasPlanted;
+    private int ticks;
+    private int liveSecondsElapsed;
+
+    private MatchManager(MinecraftServer server, Arena arena, GameMode mode, boolean solo) {
+        this.server = server;
+        this.arena = arena;
+        this.flow = new MatchFlow(mode, BpConfig.match());
+        this.economy = new Economy(BpConfig.economy());
+        this.hooks = ModeRegistry.hooks(mode.id());
+        this.solo = solo;
+        this.savedRules = PlayerRules.SavedRules.applyMatchRules(server);
+    }
+
+    public static Optional<MatchManager> get() { return Optional.ofNullable(current); }
+
+    public static boolean soloAllowed() { return Boolean.getBoolean("breachpoint.solo"); }
+
+    /** Starts a match, or returns why it can't. */
+    public static Optional<String> start(MinecraftServer server, Arena arena, GameMode mode, boolean solo) {
+        if (current != null) return Optional.of("A match is already running (/bp stop)");
+        List<String> problems = ArenaRules.problems(arena.shape(), mode);
+        if (!problems.isEmpty()) return Optional.of("Arena " + arena.name + " isn't ready: " + String.join("; ", problems));
+        Map<UUID, Side> joined = new LinkedHashMap<>();
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) Teams.sideOf(p).ifPresent(s -> joined.put(p.getUUID(), s));
+        boolean hasA = joined.containsValue(Side.ATTACKERS), hasD = joined.containsValue(Side.DEFENDERS);
+        if (!solo && (!hasA || !hasD)) return Optional.of("Both teams need at least one player (/bp join attackers|defenders)");
+        if (joined.isEmpty()) return Optional.of("Nobody has joined a team (/bp join attackers|defenders)");
+        MatchManager m = new MatchManager(server, arena, mode, solo);
+        current = m;
+        m.sides.putAll(joined);
+        m.economy.resetHalf(m.sides.keySet());
+        m.apply(m.flow.start(m.startSnapshot()));
+        return Optional.empty();
+    }
+
+    public void stop() { finish(Optional.empty(), true); }
+
+    // ---- state ----
+
+    public Map<UUID, Side> sides() { return Collections.unmodifiableMap(sides); }
+
+    public Optional<Side> sideOf(UUID p) { return Optional.ofNullable(sides.get(p)); }
+
+    public boolean isAlive(UUID p) { return alive.contains(p); }
+
+    public Set<UUID> alive() { return Collections.unmodifiableSet(alive); }
+
+    public BombState bomb() { return bomb; }
+
+    public List<ServerPlayer> online(Side side) {
+        List<ServerPlayer> out = new ArrayList<>();
+        sides.forEach((id, s) -> {
+            ServerPlayer p = server.getPlayerList().getPlayer(id);
+            if (p != null && s == side) out.add(p);
+        });
+        return out;
+    }
+
+    public List<ServerPlayer> onlineAll() {
+        List<ServerPlayer> out = new ArrayList<>();
+        for (UUID id : sides.keySet()) {
+            ServerPlayer p = server.getPlayerList().getPlayer(id);
+            if (p != null) out.add(p);
+        }
+        return out;
+    }
+
+    public int aliveCount(Side side) {
+        int n = 0;
+        for (UUID id : alive) if (sides.get(id) == side) n++;
+        return n;
+    }
+
+    public RoundSnapshot snapshot() {
+        int a = aliveCount(Side.ATTACKERS), d = aliveCount(Side.DEFENDERS);
+        if (solo) { // a side with nobody on it would end every round at once; pretend one player is hiding there
+            if (online(Side.ATTACKERS).isEmpty()) a = Math.max(a, 1);
+            if (online(Side.DEFENDERS).isEmpty()) d = Math.max(d, 1);
+        }
+        return new RoundSnapshot(a, d, false, bomb);
+    }
+
+    private RoundSnapshot startSnapshot() {
+        int a = online(Side.ATTACKERS).size(), d = online(Side.DEFENDERS).size();
+        if (solo) { a = Math.max(a, 1); d = Math.max(d, 1); }
+        return new RoundSnapshot(a, d, false, BombState.NOT_PLANTED);
+    }
+
+    /** Buying is allowed in the buy phase and the first 15 seconds of the round. */
+    public boolean isBuyTime() {
+        return flow.phase() == Phase.BUY || (flow.phase() == Phase.LIVE && liveSecondsElapsed < 15);
+    }
+
+    public boolean inBuyZone(ServerPlayer p) {
+        Side s = sides.get(p.getUUID());
+        return s != null && arena.buyZones.containsKey(s) && arena.buyZones.get(s).contains(p.position());
+    }
+
+    // ---- events from the game ----
+
+    public void tick() {
+        ticks++;
+        for (ServerPlayer p : onlineAll()) {
+            if (!alive.contains(p.getUUID())) continue;
+            p.getFoodData().setFoodLevel(20);
+            if (flow.phase() != Phase.ROUND_END && !arena.inBounds(p.position())) {
+                onDeath(p, null, "fell out of the arena");
+            }
+        }
+        hooks.tick(this);
+        if (current != this) return;
+        if (ticks % 20 == 0) {
+            if (flow.phase() == Phase.LIVE) liveSecondsElapsed++;
+            apply(flow.tickSecond(snapshot()));
+            onUpdate.accept(this);
+        }
+    }
+
+    /** A player in the match died (or left, or fell out of the arena). */
+    public void onDeath(ServerPlayer victim, @Nullable KillCredit.Hit cause) { onDeath(victim, cause, "died"); }
+
+    public void onDeath(ServerPlayer victim, @Nullable KillCredit.Hit cause, String howIfNobody) {
+        UUID id = victim.getUUID();
+        if (!alive.remove(id)) return;
+        Side vSide = sides.get(id);
+        KillCredit.Hit hit = cause != null ? cause : credit.creditFor(id, server.overworld().getGameTime()).orElse(null);
+        dropAndClear(victim);
+        victim.setGameMode(GameType.SPECTATOR);
+        PlayerRules.heal(victim);
+        PlayerRules.freeze(victim, false);
+        String killerName = null;
+        Side kSide = null;
+        Component weapon = Component.literal(howIfNobody);
+        boolean headshot = false;
+        if (hit != null) {
+            kSide = sides.get(hit.attacker());
+            ServerPlayer killer = server.getPlayerList().getPlayer(hit.attacker());
+            killerName = killer != null ? killer.getScoreboardName() : null;
+            weapon = hit.weapon();
+            headshot = hit.headshot();
+            if (kSide != null) {
+                if (kSide == vSide) economy.payTeamKill(hit.attacker());
+                else economy.payKill(hit.attacker(), hit.category());
+            }
+        }
+        killFeed.accept(new KillInfo(killerName, kSide, victim.getScoreboardName(), vSide, weapon, headshot));
+        changed();
+    }
+
+    public void onLeave(ServerPlayer p) {
+        if (alive.contains(p.getUUID())) onDeath(p, null, "left the game");
+    }
+
+    /** A player logged in: back in their team as a spectator until the next round, or out of the match. */
+    public void onJoin(ServerPlayer p) {
+        if (sides.containsKey(p.getUUID())) {
+            p.setGameMode(GameType.SPECTATOR);
+            PlayerRules.freeze(p, false);
+        }
+    }
+
+    /** A player joined a team mid-match with /bp join: they play from the next round. */
+    public void addPlayer(ServerPlayer p, Side side) {
+        boolean known = sides.containsKey(p.getUUID());
+        sides.put(p.getUUID(), side);
+        if (!known) economy.add(p.getUUID(), economy.settings().start());
+        alive.remove(p.getUUID());
+        p.getInventory().clearContent();
+        p.setGameMode(GameType.SPECTATOR);
+        changed();
+    }
+
+    public void removePlayer(ServerPlayer p) {
+        if (alive.contains(p.getUUID())) onDeath(p, null);
+        sides.remove(p.getUUID());
+        changed();
+    }
+
+    public void reportBomb(BombState state) {
+        if (state == BombState.PLANTED) bombWasPlanted = true;
+        bomb = state;
+        changed();
+    }
+
+    private void changed() {
+        if (current != this) return;
+        apply(flow.onChange(snapshot()));
+        onUpdate.accept(this);
+    }
+
+    // ---- applying the flow's decisions ----
+
+    private void apply(List<FlowEvent> events) {
+        for (FlowEvent e : events) {
+            switch (e) {
+                case RoundStarted r -> roundStarted(r.round());
+                case LivePhaseStarted l -> livePhase();
+                case RoundEnded r -> roundEnded(r);
+                case HalfTime h -> halfTime();
+                case MatchEnded m -> finish(m.winner(), false);
+            }
+        }
+    }
+
+    private void roundStarted(int round) {
+        for (Side s : Side.values()) {
+            if (!solo && online(s).isEmpty()) {
+                apply(flow.forfeit(s));
+                return;
+            }
+        }
+        bomb = BombState.NOT_PLANTED;
+        bombWasPlanted = false;
+        liveSecondsElapsed = 0;
+        credit.clear();
+        ServerLevel level = server.overworld();
+        if (arena.bounds != null) level.getEntitiesOfClass(ItemEntity.class, arena.bounds.aabb()).forEach(ItemEntity::discard);
+        alive.clear();
+        for (Side s : Side.values()) {
+            List<ServerPlayer> players = online(s);
+            List<Spawn> spawns = arena.spawns.get(s);
+            for (int i = 0; i < players.size(); i++) {
+                ServerPlayer p = players.get(i);
+                Spawn sp = spawns.get(i % spawns.size());
+                Teams.put(p, s);
+                p.setGameMode(GameType.ADVENTURE);
+                p.teleportTo(level, sp.pos().x, sp.pos().y, sp.pos().z, sp.yaw(), 0);
+                PlayerRules.heal(p);
+                PlayerRules.freeze(p, true);
+                giveStarterKit(p, s);
+                alive.add(p.getUUID());
+                title(p, Component.literal("Round " + round), Component.literal("Buy phase: press B").withStyle(ChatFormatting.YELLOW));
+            }
+        }
+        hooks.onRoundStart(this);
+    }
+
+    private void giveStarterKit(ServerPlayer p, Side s) {
+        var inv = p.getInventory();
+        boolean hasKnife = false, hasGun = false;
+        for (ItemStack st : inv.items) {
+            if (GunItems.isKnife(st)) hasKnife = true;
+            if (GunItems.isGun(st)) hasGun = true;
+        }
+        if (!hasKnife) inv.add(GunItems.knife());
+        if (!hasGun) GunItems.gunWithAmmo(s == Side.ATTACKERS ? "tacz:glock_17" : "tacz:p320", 2).forEach(inv::add);
+    }
+
+    private void livePhase() {
+        for (ServerPlayer p : onlineAll()) {
+            PlayerRules.freeze(p, false);
+            if (alive.contains(p.getUUID())) title(p, Component.literal("GO").withStyle(ChatFormatting.GREEN), Component.empty());
+        }
+    }
+
+    private void roundEnded(RoundEnded r) {
+        economy.payRound(r.result(), sides, alive, bombWasPlanted);
+        Component t = Component.empty().append(Teams.sideName(r.result().winner())).append(" win");
+        Component sub = Component.literal(reasonText(r.result().reason()) + "   " + r.attackersScore() + " - " + r.defendersScore());
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) title(p, t, sub);
+        hooks.onRoundEnd(this);
+    }
+
+    static String reasonText(RoundEndReason r) {
+        return switch (r) {
+            case ATTACKERS_ELIMINATED -> "All attackers eliminated";
+            case DEFENDERS_ELIMINATED -> "All defenders eliminated";
+            case TIME_EXPIRED -> "Time ran out";
+            case BOMB_EXPLODED -> "The charge went off";
+            case BOMB_DEFUSED -> "The charge was defused";
+        };
+    }
+
+    private void halfTime() {
+        Map<UUID, Side> swapped = new LinkedHashMap<>();
+        sides.forEach((id, s) -> swapped.put(id, s.other()));
+        sides.clear();
+        sides.putAll(swapped);
+        for (ServerPlayer p : onlineAll()) {
+            p.getInventory().clearContent();
+            Teams.put(p, sides.get(p.getUUID()));
+            p.sendSystemMessage(Component.literal("Half time: switching sides. You are now on the ").append(Teams.sideName(sides.get(p.getUUID()))));
+        }
+        economy.resetHalf(sides.keySet());
+    }
+
+    private void finish(Optional<Side> winner, boolean stopped) {
+        if (current != this) return;
+        current = null;
+        hooks.onMatchEnd(this);
+        Component t = stopped ? Component.literal("Match stopped")
+                : winner.map(w -> Component.empty().append(Teams.sideName(w)).append(" win the match")).orElse(Component.literal("Draw"));
+        Component sub = Component.literal(flow.score(Side.ATTACKERS) + " - " + flow.score(Side.DEFENDERS));
+        Optional<Spawn> lobby = ArenaStore.get(server).lobby();
+        for (ServerPlayer p : onlineAll()) {
+            p.getInventory().clearContent();
+            PlayerRules.freeze(p, false);
+            PlayerRules.heal(p);
+            p.setGameMode(GameType.ADVENTURE);
+            lobby.ifPresent(l -> p.teleportTo(server.overworld(), l.pos().x, l.pos().y, l.pos().z, l.yaw(), 0));
+        }
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) title(p, t, sub);
+        savedRules.restore(server);
+        onUpdate.accept(this);
+    }
+
+    // ---- helpers ----
+
+    private void dropAndClear(ServerPlayer p) {
+        var inv = p.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack st = inv.getItem(i);
+            if (st.isEmpty()) continue;
+            if (DROP_ON_DEATH.stream().anyMatch(pr -> pr.test(st))) p.drop(st.copy(), true, false);
+        }
+        inv.clearContent();
+    }
+
+    public static void title(ServerPlayer p, Component title, Component subtitle) {
+        p.connection.send(new ClientboundSetTitlesAnimationPacket(5, 40, 10));
+        p.connection.send(new ClientboundSetSubtitleTextPacket(subtitle));
+        p.connection.send(new ClientboundSetTitleTextPacket(title));
+    }
+
+    private static void chatFeed(KillInfo k) {
+        MatchManager m = current;
+        if (m == null) return;
+        Component line = k.killer() == null
+                ? Component.literal(k.victim() + " ").append(k.weapon())
+                : Component.literal(k.killer() + " [").append(k.weapon()).append(k.headshot() ? " ◎" : "").append("] " + k.victim());
+        m.server.getPlayerList().broadcastSystemMessage(line, false);
+    }
+}

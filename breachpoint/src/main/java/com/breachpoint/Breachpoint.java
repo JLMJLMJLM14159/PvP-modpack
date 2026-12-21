@@ -3,6 +3,8 @@ package com.breachpoint;
 import com.breachpoint.arena.ArenaCommands;
 import com.breachpoint.arena.Outlines;
 import com.breachpoint.config.BpConfig;
+import com.breachpoint.match.MatchCommands;
+import com.breachpoint.match.MatchEvents;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.logging.LogUtils;
 import net.minecraft.commands.CommandSourceStack;
@@ -26,8 +28,10 @@ public class Breachpoint {
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent e) -> {
             LiteralArgumentBuilder<CommandSourceStack> bp = Commands.literal("bp");
             ArenaCommands.register(bp);
+            MatchCommands.register(bp);
             e.getDispatcher().register(bp);
         });
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> Outlines.tick());
+        MatchEvents.register();
     }
 }
