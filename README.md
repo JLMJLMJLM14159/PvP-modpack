@@ -96,5 +96,5 @@ python3 -m pytest world/tools pack/tools
 python3 pack/tools/make_pack.py          # dist/Breachpoint-1.0.0.mrpack and the server zip
 ```
 
-Releases: push a tag `v<version>`; the workflow in `.github/workflows/release.yml` builds and publishes everything,
+Releases: Actions > Release > Run workflow with the version (or push a tag `v<version>`); the workflow in `.github/workflows/release.yml` builds and publishes everything,
 with the text from `release-notes/breachpoint-<version>.md`.

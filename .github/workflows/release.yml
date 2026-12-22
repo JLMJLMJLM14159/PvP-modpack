@@ -1,10 +1,16 @@
-# On a tag v<version>: build both mods, run the tests, build the modpack and server pack, and publish a release.
+# On a tag v<version>, or by hand (Actions > Release > Run workflow, enter the version): build both mods, run the
+# tests, build the modpack and server pack, and publish a release (run by hand, it also creates the tag on this commit).
 # The release text is release-notes/breachpoint-<version>.md (its first "# Title" line is the release title).
 name: Release
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, e.g. 1.0.0"
+        required: true
 
 permissions:
   contents: write
@@ -37,12 +43,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
+          if [ -n "${{ inputs.version }}" ]; then VERSION="${{ inputs.version }}"; else VERSION="${GITHUB_REF_NAME#v}"; fi
+          TAG="v$VERSION"
           NOTES="release-notes/breachpoint-$VERSION.md"
           test -f "$NOTES" || { echo "missing $NOTES"; exit 1; }
           TITLE=$(head -1 "$NOTES" | sed 's/^# *//')
           tail -n +2 "$NOTES" > /tmp/body.md
-          gh release create "$GITHUB_REF_NAME" --title "$TITLE" --notes-file /tmp/body.md \
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "$TITLE" --notes-file /tmp/body.md \
             dist/Breachpoint-$VERSION.mrpack dist/Breachpoint-server-$VERSION.zip \
             breachpoint/build/libs/breachpoint-1.21.1-$VERSION.jar \
             forced-template-world/build/libs/forcedtemplateworld-1.21.1-*.jar

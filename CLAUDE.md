@@ -10,5 +10,5 @@
 - `forced-template-world/` — copies `config/forcedtemplateworld.zip` into every new world.
 - `world/` — the template world and the scripts that build it (see `world/README.md`).
 - `pack/tools/make_pack.py` — builds `dist/Breachpoint-<version>.mrpack` and the server zip.
-- Releases: push a tag `v<version>`; `.github/workflows/release.yml` builds, tests and attaches everything.
+- Releases: Actions > Release > Run workflow (enter the version), or push a tag `v<version>`; `.github/workflows/release.yml` builds, tests and attaches everything.
   The notes come from `release-notes/breachpoint-<version>.md`.
