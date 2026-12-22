@@ -32,7 +32,7 @@ def test_index_has_neoforge_and_minecraft(tmp_path):
     index = json.loads(zipfile.ZipFile(out).read("modrinth.index.json"))
     assert index["formatVersion"] == 1 and index["game"] == "minecraft"
     assert index["dependencies"] == {"minecraft": "1.21.1", "neoforge": "21.1.268"}
-    assert index["versionId"] == "1.0.0"
+    assert index["versionId"] == mp.VERSION
     assert {f["path"] for f in index["files"]} == {"mods/tacz.jar", "mods/sodium.jar"}
     sodium = next(f for f in index["files"] if f["path"] == "mods/sodium.jar")
     assert sodium["env"] == {"client": "required", "server": "unsupported"}
@@ -86,3 +86,8 @@ def test_server_zip_downloads_other_mods_instead_of_bundling_them(tmp_path):
         assert "sodium" not in text
     assert mods[0].sha512 in z.read("download-mods.sh").decode()
     assert z.getinfo("download-mods.sh").external_attr >> 16 & 0o111
+
+
+def test_release_notes_exist_for_the_pack_version():
+    # the release workflow publishes the text of this file; a missing one fails the release at the very end
+    assert (mp.ROOT / f"release-notes/breachpoint-{mp.VERSION}.md").exists()

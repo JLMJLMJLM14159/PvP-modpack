@@ -2,7 +2,7 @@
 
 Usage (from the repository root, after building both mods):
     python3 pack/tools/make_pack.py
-Output: dist/Breachpoint-1.0.0.mrpack and dist/Breachpoint-server-1.0.0.zip
+Output: dist/Breachpoint-<VERSION>.mrpack and dist/Breachpoint-server-<VERSION>.zip
 
 Mods from Modrinth are pinned by version id below; their jars are downloaded once into pack/cache/ (for the server
 zip and for the hashes) and checked against the hashes Modrinth publishes.
@@ -20,15 +20,22 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 NAME = "Breachpoint"
-VERSION = "1.0.0"
+VERSION = "1.1.0"  # the pack; the Breachpoint mod itself is still 1.0.0
 MINECRAFT = "1.21.1"
 NEOFORGE = "21.1.268"
 
-# (Modrinth version id, server side): TaCZ 1.2.0-hotfix2, Simple Voice Chat 2.6.22, Sodium 0.8.15
+# (Modrinth version id, server side). "unsupported" = client only: left out of the server's download script.
 REMOTE = [
-    ("ynVt8gti", "required"),
-    ("2s7zUspF", "required"),
-    ("npJ9iftz", "unsupported"),
+    ("ynVt8gti", "required"),     # Timeless and Classics Zero 1.2.0-hotfix2
+    ("2s7zUspF", "required"),     # Simple Voice Chat 2.6.22
+    ("npJ9iftz", "unsupported"),  # Sodium 0.8.15
+    # performance, tested with TaCZ and all 38 game tests; their default settings are used
+    ("DDUrRVCA", "required"),     # Lithium 0.15.4: server tick
+    ("x7kQWVju", "required"),     # FerriteCore 7.0.3: memory
+    ("bxqTIGhS", "required"),     # ModernFix 5.28.0: start-up time, memory
+    ("EJzmEPZV", "unsupported"),  # ImmediatelyFast 1.6.15: HUD, text and entity rendering
+    ("pp9lpd91", "unsupported"),  # EntityCulling 1.12.3: skips entities hidden behind walls
+    ("vMfAKInY", "unsupported"),  # BadOptimizations 3.0.1: small client optimisations
 ]
 OURS = {
     "mods/breachpoint-1.21.1-1.0.0.jar": ROOT / "breachpoint/build/libs/breachpoint-1.21.1-1.0.0.jar",
@@ -61,7 +68,8 @@ Breachpoint server {VERSION} (Minecraft {MINECRAFT}, NeoForge {NEOFORGE})
 2. Download the NeoForge {NEOFORGE} installer:
    https://maven.neoforged.net/releases/net/neoforged/neoforge/{NEOFORGE}/neoforge-{NEOFORGE}-installer.jar
 3. In this folder run:  java -jar neoforge-{NEOFORGE}-installer.jar --installServer
-   then download the other mods (Timeless and Classics Zero, Simple Voice Chat) from Modrinth:
+   then download the other mods (Timeless and Classics Zero, Simple Voice Chat, Lithium, FerriteCore,
+   ModernFix) from Modrinth:
    download-mods.bat (Windows) or ./download-mods.sh (Linux/macOS)
 4. Read the Minecraft EULA (https://aka.ms/MinecraftEULA) and set eula=true in eula.txt.
 5. Start the server with run.sh (Linux/macOS) or run.bat (Windows).

@@ -51,5 +51,5 @@ jobs:
           tail -n +2 "$NOTES" > /tmp/body.md
           gh release create "$TAG" --target "$GITHUB_SHA" --title "$TITLE" --notes-file /tmp/body.md \
             dist/Breachpoint-$VERSION.mrpack dist/Breachpoint-server-$VERSION.zip \
-            breachpoint/build/libs/breachpoint-1.21.1-$VERSION.jar \
+            breachpoint/build/libs/breachpoint-1.21.1-*.jar \
             forced-template-world/build/libs/forcedtemplateworld-1.21.1-*.jar

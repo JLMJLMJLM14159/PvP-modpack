@@ -12,15 +12,17 @@ on guns ([Timeless and Classics Zero](https://modrinth.com/mod/timeless-and-clas
 | Forced Template World | every new world is a copy of the Breachpoint map (lobby + 2 arenas) |
 | Timeless and Classics Zero | the guns |
 | Simple Voice Chat | proximity voice |
-| Sodium | performance (client only) |
+| Sodium | rendering performance (client only) |
+| Lithium, FerriteCore, ModernFix | server tick speed, memory, start-up time |
+| ImmediatelyFast, EntityCulling, BadOptimizations | client rendering performance |
 
 ## Install
 
-**Players (singleplayer / joining a server):** import `Breachpoint-1.0.0.mrpack` into a launcher that reads Modrinth
+**Players (singleplayer / joining a server):** import `Breachpoint-1.1.0.mrpack` into a launcher that reads Modrinth
 packs (Modrinth App, Prism Launcher, ATLauncher). Create a new world: it opens straight into the lobby.
 
-**Server:** unzip `Breachpoint-server-1.0.0.zip` and follow its `README.txt`: install NeoForge 21.1.268, run
-`download-mods.sh` (or `download-mods.bat` on Windows) to fetch TaCZ and Simple Voice Chat from Modrinth, accept the
+**Server:** unzip `Breachpoint-server-1.1.0.zip` and follow its `README.txt`: install NeoForge 21.1.268, run
+`download-mods.sh` (or `download-mods.bat` on Windows) to fetch the other mods from Modrinth, accept the
 EULA, run. The world is already built. Open UDP 24454 for voice chat.
 
 ## How to play
@@ -93,7 +95,7 @@ A broken file is reported in the log and the defaults are used. Restart the serv
 cd forced-template-world && ./gradlew build
 cd breachpoint && ./gradlew test runGameTestServer build
 python3 -m pytest world/tools pack/tools
-python3 pack/tools/make_pack.py          # dist/Breachpoint-1.0.0.mrpack and the server zip
+python3 pack/tools/make_pack.py          # dist/Breachpoint-<version>.mrpack and the server zip
 ```
 
 Releases: Actions > Release > Run workflow with the version (or push a tag `v<version>`); the workflow in `.github/workflows/release.yml` builds and publishes everything,
