@@ -201,6 +201,17 @@ public final class BombService {
         return false;
     }
 
+    /** A defuse kit is good for one defuse. */
+    private static void useUpKit(ServerPlayer p) {
+        var inv = p.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            if (ShopService.isDefuseKit.test(inv.getItem(i))) {
+                inv.getItem(i).shrink(1);
+                return;
+            }
+        }
+    }
+
     // ---- the clock ----
 
     public static void tick(MatchManager m) {
@@ -240,6 +251,7 @@ public final class BombService {
     }
 
     private static void defused(MatchManager m, ServerLevel level, ServerPlayer d) {
+        useUpKit(d);
         level.playSound(null, chargePos, SoundEvents.BEACON_DEACTIVATE, SoundSource.BLOCKS, 1.5f, 1.2f);
         defuser = null;
         Component msg = Component.literal(d.getScoreboardName() + " defused the charge").withStyle(ChatFormatting.AQUA);

@@ -95,6 +95,8 @@ public final class MatchEvents {
             return;
         }
         MatchManager.get().ifPresent(m -> {
+            // TaCZ's damage is tuned for mobs: at full strength a rifle kills a player in a fifth of a second
+            if (m.isAlive(victim.getUUID())) e.setBaseAmount(e.getBaseAmount() * m.flow.settings().gunDamagePercent() / 100f);
             WeaponCategory cat = BpConfig.entryForGun(e.getGunId().toString()).map(ShopEntry::killCategory).orElse(WeaponCategory.RIFLE);
             Component name = attacker.getMainHandItem().getHoverName();
             m.credit.record(victim.getUUID(), new KillCredit.Hit(attacker.getUUID(), cat, name, e.isHeadShot(), victim.level().getGameTime()));

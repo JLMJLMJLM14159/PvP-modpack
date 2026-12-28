@@ -25,7 +25,7 @@ class BpConfigTest {
         assertEquals(23, BpConfig.shop().size());
         Files.writeString(dir.resolve("match.json"), "{\"buySeconds\":30,\"roundSeconds\":100,\"bombSeconds\":45,\"roundEndSeconds\":5,\"roundsPerHalf\":6,\"roundsToWin\":7}");
         BpConfig.load(dir);
-        assertEquals(new MatchSettings(30, 100, 45, 5, 6, 7), BpConfig.match());
+        assertEquals(new MatchSettings(30, 100, 45, 5, 6, 7, 30), BpConfig.match());
     }
 
     @Test void brokenFileKeepsPrevious(@TempDir Path dir) throws Exception {
@@ -41,10 +41,17 @@ class BpConfigTest {
     }
 
     @Test
+    void gunDamageIsAPercentOfTaczDamage() {
+        assertEquals(30, MatchSettings.defaults().gunDamagePercent());
+        assertEquals(55, BpConfig.parseMatch(com.google.gson.JsonParser.parseString("{\"gunDamagePercent\": 55}")).gunDamagePercent());
+        assertThrows(IllegalArgumentException.class, () -> BpConfig.parseMatch(com.google.gson.JsonParser.parseString("{\"gunDamagePercent\": 0}")));
+    }
+
+    @Test
     void partialMatchFileKeepsDefaultsForMissingValues() throws Exception {
         MatchSettings m = BpConfig.parseMatch(com.google.gson.JsonParser.parseString("{\"roundsToWin\": 5}"));
         MatchSettings d = MatchSettings.defaults();
-        assertEquals(new MatchSettings(d.buySeconds(), d.roundSeconds(), d.bombSeconds(), d.roundEndSeconds(), d.roundsPerHalf(), 5), m);
+        assertEquals(new MatchSettings(d.buySeconds(), d.roundSeconds(), d.bombSeconds(), d.roundEndSeconds(), d.roundsPerHalf(), 5, d.gunDamagePercent()), m);
     }
 
     @Test

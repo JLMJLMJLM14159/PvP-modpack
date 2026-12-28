@@ -53,7 +53,8 @@ public final class BpConfig {
         MatchSettings d = MatchSettings.defaults();
         return new MatchSettings(positive(o, "buySeconds", d.buySeconds()), positive(o, "roundSeconds", d.roundSeconds()),
                 positive(o, "bombSeconds", d.bombSeconds()), positive(o, "roundEndSeconds", d.roundEndSeconds()),
-                positive(o, "roundsPerHalf", d.roundsPerHalf()), positive(o, "roundsToWin", d.roundsToWin()));
+                positive(o, "roundsPerHalf", d.roundsPerHalf()), positive(o, "roundsToWin", d.roundsToWin()),
+                positive(o, "gunDamagePercent", d.gunDamagePercent()));
     }
 
     private static int positive(JsonObject o, String key, int fallback) {

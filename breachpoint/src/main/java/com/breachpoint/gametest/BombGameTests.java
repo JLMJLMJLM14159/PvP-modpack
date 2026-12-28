@@ -124,6 +124,26 @@ public class BombGameTests {
         h.succeed();
     }
 
+    @GameTest(template = "arena16", batch = "bp_defuse_kit_used")
+    public static void defuseKitIsUsedUpByADefuse(GameTestHelper h) {
+        Setup s = startMatch(h);
+        try {
+            plantAtA(h, s);
+            s.def().getInventory().add(new ItemStack(BpItems.DEFUSE_KIT.get()));
+            holdDefuse(s.m()::tick, s.def(), 30);
+            check(s.def().getInventory().contains(new ItemStack(BpItems.DEFUSE_KIT.get())), "the kit stays while defusing");
+            holdDefuse(s.m()::tick, s.def(), 100);
+            eq(BombState.DEFUSED, s.m().bomb(), "defused");
+            check(!s.def().getInventory().contains(new ItemStack(BpItems.DEFUSE_KIT.get())), "the kit is used up");
+            seconds(s.m(), 5);
+            s.m().economy.add(s.def().getUUID(), 1000);
+            eq(com.breachpoint.core.PurchaseResult.OK, com.breachpoint.shop.ShopService.buy(s.def(), "defuse_kit"), "can buy a new one");
+        } finally {
+            cleanup(h, s.atk(), s.def());
+        }
+        h.succeed();
+    }
+
     @GameTest(template = "arena16", batch = "bp_defuse_move")
     public static void defuseCancelledByMoving(GameTestHelper h) {
         Setup s = startMatch(h);

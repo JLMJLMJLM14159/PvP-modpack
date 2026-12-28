@@ -34,7 +34,7 @@ class MatchFlowTest {
     }
 
     @Test void defaults() {
-        assertEquals(new MatchSettings(20, 115, 40, 5, 12, 13), MatchSettings.defaults());
+        assertEquals(new MatchSettings(20, 115, 40, 5, 12, 13, 30), MatchSettings.defaults());
     }
 
     @Test void startGoesToBuyWith20s() {

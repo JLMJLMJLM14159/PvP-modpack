@@ -37,12 +37,14 @@ They need the same modpack. Keep **Allow Commands** on (you need it for `/bp sta
 3. **Buy phase** (20 s): you're frozen in spawn and nobody can be hurt. Press **B** to open the buy menu (keys 1–8 switch category).
 4. **Attackers** carry the Breach Charge (one random attacker gets it). Hold right-click on site A or B for 4 s to
    plant it. It explodes after 40 s.
-5. **Defenders** hold right-click on the planted charge for 10 s (5 s with a Defuse Kit) to defuse it. Moving or
+5. **Defenders** hold right-click on the planted charge for 10 s (5 s with a Defuse Kit, which is used up by the defuse) to defuse it. Moving or
    taking damage cancels.
 6. A round is won by killing the other team, by the charge exploding or being defused, or (defenders) when the
    clock runs out. First to **13** rounds wins. After round 12 teams swap sides: attackers defend, defenders attack, and money
    goes back to $800.
 7. Survivors keep their guns, and every round starts with full ammo. There's no hunger.
+   Guns do 30% of TaCZ's damage to players, so a fight lasts: an AK needs 8 body shots or 5 to the head, an AWP
+   one headshot or two body shots.
 8. Dead players watch as spectators until the next round. What you were carrying drops where you died. Switching
    side mid-round counts as dying; you play for your new side from the next round.
 
@@ -90,7 +92,8 @@ Build it anywhere in the world, then:
 
 The server writes its settings on first start to `config/breachpoint/`:
 
-- `match.json` — buy time, round time, charge timer, rounds per half, rounds to win.
+- `match.json` — buy time, round time, charge timer, rounds per half, rounds to win, and `gunDamagePercent`:
+  how much of a TaCZ gun's damage a shot does to a player (default 30; 100 is TaCZ's own, a rifle kill in 0.2 s).
 - `economy.json` — every money value above.
 - `shop.json` — what's for sale: name, category, price, team, TaCZ item id, spare magazines.
 

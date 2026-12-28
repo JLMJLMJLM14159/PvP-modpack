@@ -1,6 +1,6 @@
 # Breachpoint 1.3.0
 
-A new map and fixes from playing. The Breachpoint mod is now 1.1.0.
+A new map, fixes from playing, and slower kills. The Breachpoint mod is now 1.1.0.
 
 ## New map: Frostbite
 
@@ -19,4 +19,11 @@ with doors on every side and low windows to shoot through sits in the middle. St
 - **Half time is announced.** After round 12 teams already swapped sides (attackers defend, defenders attack, money
   resets). Now the first round of the second half shows "Half time: Sides switched, you are now …" on screen.
 
-These four work in existing worlds; no new world needed.
+- **Longer fights.** Guns now do 30% of TaCZ's damage to players. Before, an AK killed in 3 body shots
+  (a fifth of a second). Now it takes 8 body shots or 5 headshots. An AWP still kills with one headshot, or two to the
+  body. Every gun keeps its character, just slower. Server owners can change this with `gunDamagePercent` in
+  `config/breachpoint/match.json` (100 = the old damage).
+- **The Defuse Kit is used up** when you finish a defuse with it; buy another for the next one. A defuse you stop
+  partway keeps the kit.
+
+These work in existing worlds; no new world needed.
