@@ -66,7 +66,7 @@ public final class HudNet {
                     m.aliveCount(Side.ATTACKERS), Math.max(atkTotal, m.aliveCount(Side.ATTACKERS)),
                     m.aliveCount(Side.DEFENDERS), Math.max(defTotal, m.aliveCount(Side.DEFENDERS)),
                     side == null ? 0 : m.economy.money(id), m.economy.lastChange(id), m.economy.changes(id),
-                    sideId(side), m.bombSite(), sm));
+                    sideId(side), m.bombSite(), m.deathmatch() ? m.flow.killTarget() : 0, sm));
         }
     }
 

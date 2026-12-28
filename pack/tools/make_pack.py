@@ -20,7 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 NAME = "Breachpoint"
-VERSION = "1.5.0"  # the pack
+VERSION = "1.6.0"  # the pack
 MOD_VERSION = next(l.split("=", 1)[1].strip() for l in (ROOT / "breachpoint/gradle.properties").read_text().splitlines()
                    if l.startswith("mod_version="))
 MINECRAFT = "1.21.1"

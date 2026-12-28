@@ -43,6 +43,11 @@ public final class BpConfig {
             Breachpoint.LOGGER.error("Could not create {}", dir, e);
         }
         economy = read(dir.resolve("economy.json"), economyJson(EconomySettings.defaults()), BpConfig::parseEconomy, economy);
+        if (economy.equals(EconomySettings.previousDefaults())) {
+            economy = upgradeEconomy(economy);
+            try { Files.writeString(dir.resolve("economy.json"), GSON.toJson(economyJson(economy))); }
+            catch (Exception ex) { Breachpoint.LOGGER.warn("Could not update economy.json", ex); }
+        }
         match = read(dir.resolve("match.json"), GSON.toJsonTree(MatchSettings.defaults()), BpConfig::parseMatch, match);
         shop = read(dir.resolve("shop.json"), shopJson(defaultShop()), BpConfig::parseShop, shop);
     }
@@ -54,7 +59,8 @@ public final class BpConfig {
         return new MatchSettings(positive(o, "buySeconds", d.buySeconds()), positive(o, "roundSeconds", d.roundSeconds()),
                 positive(o, "bombSeconds", d.bombSeconds()), positive(o, "roundEndSeconds", d.roundEndSeconds()),
                 positive(o, "roundsPerHalf", d.roundsPerHalf()), positive(o, "roundsToWin", d.roundsToWin()),
-                positive(o, "gunDamagePercent", d.gunDamagePercent()));
+                positive(o, "gunDamagePercent", d.gunDamagePercent()), positive(o, "killTarget", d.killTarget()),
+                positive(o, "deathmatchMinutes", d.deathmatchMinutes()));
     }
 
     private static int positive(JsonObject o, String key, int fallback) {
@@ -84,6 +90,11 @@ public final class BpConfig {
         for (WeaponCategory c : WeaponCategory.values()) kill.addProperty(c.name().toLowerCase(Locale.ROOT), s.killReward(c));
         o.add("killReward", kill);
         return o;
+    }
+
+    /** A file still holding the old defaults gets the new ones; a file someone changed is kept. */
+    static EconomySettings upgradeEconomy(EconomySettings s) {
+        return s.equals(EconomySettings.previousDefaults()) ? EconomySettings.defaults() : s;
     }
 
     static EconomySettings parseEconomy(JsonElement e) {

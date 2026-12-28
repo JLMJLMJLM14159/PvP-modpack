@@ -93,13 +93,13 @@ public class BombGameTests {
             check(BombService.chargePos().isPresent(), "charge block placed");
             check(h.getLevel().getBlockState(BombService.chargePos().get()).is(BpItems.CHARGE_BLOCK.get()), "charge block in the world");
             check(!hasCharge(s.atk()), "charge item used up");
-            eq(800 + 300, s.m().economy.money(s.atk().getUUID()), "planter bonus");
+            eq(800 + 200, s.m().economy.money(s.atk().getUUID()), "planter bonus");
             // defenders defuse; the attackers lose but still get the plant money
             defenderAtCharge(h, s);
             holdDefuse(s.m()::tick, s.def(), 200);
             eq(BombState.DEFUSED, s.m().bomb(), "defused after 10 s without a kit");
             eq(1, s.m().flow.score(Side.DEFENDERS), "defenders win");
-            eq(800 + 300 + 1400 + 800, s.m().economy.money(s.atk().getUUID()), "loss bonus + plant team bonus");
+            eq(800 + 200 + 1100 + 600, s.m().economy.money(s.atk().getUUID()), "loss bonus + plant team bonus");
         } finally {
             cleanup(h, s.atk(), s.def());
         }

@@ -27,7 +27,7 @@ class EconomyTest {
         e.payKill(A1, WeaponCategory.RIFLE);
         e.payKill(A1, WeaponCategory.RIFLE);
         assertEquals(c0 + 2, e.changes(A1));
-        assertEquals(300, e.lastChange(A1));
+        assertEquals(225, e.lastChange(A1));
         e.spend(A1, 100);
         assertEquals(c0 + 3, e.changes(A1));
     }
@@ -41,27 +41,27 @@ class EconomyTest {
         assertEquals(9000, e.money(A1));
     }
 
-    @Test void winByEliminationPays3250() {
+    @Test void winByEliminationPays2400() {
         zeroAll();
         e.payRound(win(Side.ATTACKERS, RoundEndReason.DEFENDERS_ELIMINATED), SIDES, Set.of(A1), false);
-        assertEquals(3250, e.money(A1));
-        assertEquals(3250, e.money(A2));
+        assertEquals(2400, e.money(A1));
+        assertEquals(2400, e.money(A2));
     }
 
-    @Test void winByDefusePays3500() {
+    @Test void winByDefusePays2600() {
         zeroAll();
         e.payRound(win(Side.DEFENDERS, RoundEndReason.BOMB_DEFUSED), SIDES, Set.of(D1), true);
-        assertEquals(3500, e.money(D1));
+        assertEquals(2600, e.money(D1));
     }
 
-    @Test void winByExplosionPays3500() {
+    @Test void winByExplosionPays2600() {
         zeroAll();
         e.payRound(win(Side.ATTACKERS, RoundEndReason.BOMB_EXPLODED), SIDES, Set.of(), true);
-        assertEquals(3500, e.money(A2));
+        assertEquals(2600, e.money(A2));
     }
 
-    @Test void lossBonusGrows1400_1900_2400_2900_3400_3400() {
-        int[] expected = {1400, 1900, 2400, 2900, 3400, 3400};
+    @Test void lossBonusGrows1100_1500_1900_2300_2700_2700() {
+        int[] expected = {1100, 1500, 1900, 2300, 2700, 2700};
         for (int want : expected) {
             zeroAll();
             e.payRound(win(Side.ATTACKERS, RoundEndReason.DEFENDERS_ELIMINATED), SIDES, Set.of(), false);
@@ -82,32 +82,32 @@ class EconomyTest {
         zeroAll();
         e.payRound(win(Side.DEFENDERS, RoundEndReason.TIME_EXPIRED), SIDES, Set.of(A1, D1), false);
         assertEquals(0, e.money(A1));
-        assertEquals(1400, e.money(A2));
+        assertEquals(1100, e.money(A2));
     }
 
     @Test void plantBonusToAttackersOnLoss() {
         zeroAll();
         e.payRound(win(Side.DEFENDERS, RoundEndReason.BOMB_DEFUSED), SIDES, Set.of(D1), true);
-        assertEquals(1400 + 800, e.money(A1));
-        assertEquals(1400 + 800, e.money(A2));
+        assertEquals(1100 + 600, e.money(A1));
+        assertEquals(1100 + 600, e.money(A2));
     }
 
-    @Test void planterGets300() {
+    @Test void planterGets200() {
         zeroAll();
         e.payPlant(A1);
-        assertEquals(300, e.money(A1));
+        assertEquals(200, e.money(A1));
     }
 
     @Test void killRewardsByCategory() {
         zeroAll();
         e.payKill(A1, WeaponCategory.SMG);
-        assertEquals(600, e.money(A1));
+        assertEquals(450, e.money(A1));
         e.payKill(A1, WeaponCategory.SNIPER);
-        assertEquals(700, e.money(A1));
+        assertEquals(525, e.money(A1));
         e.payKill(A1, WeaponCategory.MELEE);
-        assertEquals(2200, e.money(A1));
+        assertEquals(1650, e.money(A1));
         e.payKill(A1, WeaponCategory.SHOTGUN);
-        assertEquals(3100, e.money(A1));
+        assertEquals(2325, e.money(A1));
     }
 
     @Test void teamKillNeverBelowZero() {
@@ -131,11 +131,11 @@ class EconomyTest {
 
     @Test void lastChangeRecordsLatest() {
         e.payKill(A1, WeaponCategory.RIFLE);
-        assertEquals(300, e.lastChange(A1));
+        assertEquals(225, e.lastChange(A1));
         e.spend(A1, 200);
         assertEquals(-200, e.lastChange(A1));
         e.add(A1, 20000);
-        assertEquals(9000 - 900, e.lastChange(A1)); // capped: only what was actually added
+        assertEquals(9000 - 825, e.lastChange(A1)); // capped: only what was actually added
     }
 
     @Test void resetHalfRestoresStartAndStreaks() {

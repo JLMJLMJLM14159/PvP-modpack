@@ -12,15 +12,16 @@ import java.util.List;
 /**
  * Server → client, every second and on every change: what the HUD shows. active=false clears the HUD.
  * phase is a core Phase name; side is "attackers", "defenders" or "" (spectating); bombSite is "" unless planted.
+ * killTarget is 0 in round modes; in deathmatch the scores are team kills and money is unlimited.
  * changeId goes up on every money change, so the client can flash the same amount twice in a row.
  */
 public record HudSyncPayload(boolean active, String phase, int seconds, int round, int atkScore, int defScore,
                              int atkAlive, int atkTotal, int defAlive, int defTotal,
-                             int money, int lastChange, int changeId, String side, String bombSite,
+                             int money, int lastChange, int changeId, String side, String bombSite, int killTarget,
                              List<Smoke> smokes) implements CustomPacketPayload {
     public record Smoke(double x, double y, double z, float radius) {}
 
-    public static final HudSyncPayload NONE = new HudSyncPayload(false, "", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "", "", List.of());
+    public static final HudSyncPayload NONE = new HudSyncPayload(false, "", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "", "", 0, List.of());
     public static final Type<HudSyncPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Breachpoint.MOD_ID, "hud"));
     public static final StreamCodec<ByteBuf, HudSyncPayload> CODEC = StreamCodec.of(HudSyncPayload::write, HudSyncPayload::read);
 
@@ -41,6 +42,7 @@ public record HudSyncPayload(boolean active, String phase, int seconds, int roun
         f.writeVarInt(p.changeId);
         f.writeUtf(p.side);
         f.writeUtf(p.bombSite);
+        f.writeVarInt(p.killTarget);
         f.writeCollection(p.smokes, (buf, s) -> {
             buf.writeDouble(s.x());
             buf.writeDouble(s.y());
@@ -53,7 +55,7 @@ public record HudSyncPayload(boolean active, String phase, int seconds, int roun
         FriendlyByteBuf f = new FriendlyByteBuf(b);
         return new HudSyncPayload(f.readBoolean(), f.readUtf(), f.readVarInt(), f.readVarInt(), f.readVarInt(), f.readVarInt(),
                 f.readVarInt(), f.readVarInt(), f.readVarInt(), f.readVarInt(),
-                f.readVarInt(), f.readInt(), f.readVarInt(), f.readUtf(), f.readUtf(),
+                f.readVarInt(), f.readInt(), f.readVarInt(), f.readUtf(), f.readUtf(), f.readVarInt(),
                 List.copyOf(f.readList(buf -> new Smoke(buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readFloat()))));
     }
 

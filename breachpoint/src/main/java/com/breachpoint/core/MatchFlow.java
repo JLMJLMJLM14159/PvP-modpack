@@ -40,12 +40,15 @@ public final class MatchFlow {
             case BUY -> {
                 if (--secondsLeft <= 0) {
                     phase = Phase.LIVE;
-                    secondsLeft = s.roundSeconds();
+                    secondsLeft = mode.rounds() ? s.roundSeconds() : s.deathmatchMinutes() * 60;
                     out.add(new LivePhaseStarted(round));
                 }
             }
             case LIVE -> {
-                if (--secondsLeft <= 0) {
+                if (--secondsLeft <= 0 && !mode.rounds()) {
+                    int a = teamScore[0], b = teamScore[1];
+                    out.add(endMatch(a == b ? Optional.empty() : Optional.of(sideOf(a > b ? 0 : 1))));
+                } else if (secondsLeft <= 0) {
                     secondsLeft = 0;
                     out.addAll(onChange(new RoundSnapshot(snap.attackersAlive(), snap.defendersAlive(), true, snap.bomb())));
                 }
@@ -60,6 +63,7 @@ public final class MatchFlow {
     }
 
     public List<FlowEvent> onChange(RoundSnapshot snap) {
+        if (!mode.rounds()) return List.of(); // deathmatch: kills score, a wiped-out team just respawns
         if (phase != Phase.BUY && phase != Phase.LIVE && phase != Phase.PLANTED) return List.of();
         if (phase == Phase.LIVE && snap.bomb() == BombState.PLANTED) {
             phase = Phase.PLANTED;
@@ -96,6 +100,15 @@ public final class MatchFlow {
         winner = w;
         return new MatchEnded(w);
     }
+
+    /** Deathmatch: a player on this side got a kill. */
+    public List<FlowEvent> onKill(Side killer) {
+        if (mode.rounds() || phase != Phase.LIVE) return List.of();
+        if (++teamScore[teamOf(killer)] < s.killTarget()) return List.of();
+        return List.of(endMatch(Optional.of(killer)));
+    }
+
+    public int killTarget() { return s.killTarget(); }
 
     public boolean sidesSwapped() { return round > s.roundsPerHalf(); }
 

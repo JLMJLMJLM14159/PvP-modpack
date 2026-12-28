@@ -30,4 +30,7 @@ public final class KillCredit {
     }
 
     public void clear() { last.clear(); }
+
+    /** Forgets who last hit this player (they respawned). */
+    public void forget(UUID victim) { last.remove(victim); }
 }

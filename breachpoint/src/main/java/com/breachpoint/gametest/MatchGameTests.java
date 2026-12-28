@@ -124,8 +124,8 @@ public class MatchGameTests {
             s.m().onDeath(s.def(), new KillCredit.Hit(s.atk().getUUID(), WeaponCategory.RIFLE, Component.literal("AK-47"), true, 0));
             eq(Phase.ROUND_END, s.m().flow.phase(), "phase");
             eq(1, s.m().flow.score(Side.ATTACKERS), "attacker score");
-            eq(800 + 300 + 3250, s.m().economy.money(s.atk().getUUID()), "attacker money");
-            eq(800 + 1400, s.m().economy.money(s.def().getUUID()), "defender money");
+            eq(800 + 225 + 2400, s.m().economy.money(s.atk().getUUID()), "attacker money");
+            eq(800 + 1100, s.m().economy.money(s.def().getUUID()), "defender money");
             eq(GameType.SPECTATOR, s.def().gameMode.getGameModeForPlayer(), "dead defender spectates");
             check(s.def().getInventory().isEmpty(), "dead defender's inventory cleared");
             seconds(s.m(), 5);
@@ -194,7 +194,7 @@ public class MatchGameTests {
             check(s.def().isAlive(), "the player is not really killed");
             eq(0, s.def().getStats().getValue(net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.DEATHS)), "no vanilla death happened");
             check(!s.m().isAlive(s.def().getUUID()), "but counts as dead");
-            eq(800 + 600 + 3250, s.m().economy.money(s.atk().getUUID()), "SMG kill reward credited to the last attacker");
+            eq(800 + 450 + 2400, s.m().economy.money(s.atk().getUUID()), "SMG kill reward credited to the last attacker");
         } finally {
             cleanup(h, s.atk(), s.def());
         }

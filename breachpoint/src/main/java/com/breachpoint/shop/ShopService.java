@@ -59,16 +59,20 @@ public final class ShopService {
         Optional<Side> side = m.sideOf(p.getUUID());
         if (side.isEmpty()) return PurchaseResult.DEAD;
         Loadout l = loadout(p);
-        int refund = sellValue(p, e);
-        PurchaseResult r = ShopRules.check(e, side.get(), m.economy.money(p.getUUID()) + refund, l, m.isBuyTime(), m.inBuyZone(p), m.isAlive(p.getUUID()));
+        boolean free = m.unlimitedMoney();
+        if (free && "defuse_kit".equals(e.itemKind())) return PurchaseResult.WRONG_TEAM; // no charge to defuse
+        int refund = free ? 0 : sellValue(p, e);
+        Side buyer = free ? e.team().orElse(side.get()) : side.get(); // deathmatch: every gun for both teams
+        int money = free ? Integer.MAX_VALUE / 2 : m.economy.money(p.getUUID()) + refund;
+        PurchaseResult r = ShopRules.check(e, buyer, money, l, m.isBuyTime(), m.inBuyZone(p), m.isAlive(p.getUUID()));
         if (r != PurchaseResult.OK) return r;
         List<ItemStack> items = make(e);
         if (items.isEmpty()) {
             Breachpoint.LOGGER.warn("Could not make the items for shop entry {}", e.id());
             return PurchaseResult.NOT_BUY_TIME;
         }
-        int net = e.price() - refund; // the gun it replaces is sold for half its price
-        if (net >= 0 && !m.economy.spend(p.getUUID(), net)) return PurchaseResult.NOT_ENOUGH_MONEY;
+        int net = free ? 0 : e.price() - refund; // the gun it replaces is sold for half its price
+        if (net > 0 && !m.economy.spend(p.getUUID(), net)) return PurchaseResult.NOT_ENOUGH_MONEY;
         if (net < 0) m.economy.add(p.getUUID(), -net);
         give(p, e, items);
         afterPurchase.accept(p);
@@ -88,6 +92,19 @@ public final class ShopService {
                 if (held + stack.getCount() > limit) e.setCanPickup(net.neoforged.neoforge.common.util.TriState.FALSE);
             });
         });
+    }
+
+    /** Fills each kind of grenade up to the shop's carry limit (deathmatch). */
+    public static void topUpGrenades(ServerPlayer p) {
+        Map<String, Integer> held = loadout(p).grenades();
+        Function<ShopEntry, ItemStack> maker = MAKERS.get("grenade");
+        if (maker == null) return;
+        for (ShopEntry e : entries()) {
+            if (!"grenade".equals(e.itemKind())) continue;
+            int missing = e.carryLimit() - held.getOrDefault(e.itemId(), 0);
+            for (int i = 0; i < missing; i++) p.getInventory().add(maker.apply(e));
+        }
+        Slots.arrange(p);
     }
 
     /** What buying this entry gets back by selling the gun it replaces (0 if it replaces nothing). */

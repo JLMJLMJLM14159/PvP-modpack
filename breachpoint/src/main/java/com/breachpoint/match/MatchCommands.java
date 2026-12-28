@@ -42,10 +42,13 @@ public final class MatchCommands {
 
         bp.then(literal("start").requires(s -> s.hasPermission(2))
                 .then(argument("arena", StringArgumentType.word()).suggests(ArenaCommands.ARENAS)
-                        .executes(ctx -> start(ctx, "bomb"))
+                        .executes(ctx -> start(ctx, "bomb", 0))
                         .then(argument("mode", StringArgumentType.word())
                                 .suggests((c, b) -> SharedSuggestionProvider.suggest(Modes.all().stream().map(GameMode::id), b))
-                                .executes(ctx -> start(ctx, StringArgumentType.getString(ctx, "mode"))))));
+                                .executes(ctx -> start(ctx, StringArgumentType.getString(ctx, "mode"), 0))
+                                .then(argument("kills", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 1000))
+                                        .executes(ctx -> start(ctx, StringArgumentType.getString(ctx, "mode"),
+                                                com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "kills")))))));
         bp.then(literal("stop").requires(s -> s.hasPermission(2)).executes(ctx -> {
             var m = MatchManager.get();
             if (m.isEmpty()) return fail(ctx, "No match is running");
@@ -101,14 +104,15 @@ public final class MatchCommands {
         return 1;
     }
 
-    private static int start(CommandContext<CommandSourceStack> ctx, String modeId) {
+    /** kills: deathmatch's kill target (0: the match.json default). */
+    private static int start(CommandContext<CommandSourceStack> ctx, String modeId, int kills) {
         Optional<Arena> arena = ArenaStore.get(ctx.getSource().getServer()).arena(StringArgumentType.getString(ctx, "arena"));
         if (arena.isEmpty()) return fail(ctx, "No arena with that name (/bp arena list)");
         Optional<GameMode> mode = Modes.byId(modeId);
         if (mode.isEmpty()) return fail(ctx, "Unknown mode " + modeId);
-        Optional<String> error = MatchManager.start(ctx.getSource().getServer(), arena.get(), mode.get(), MatchManager.soloAllowed());
+        Optional<String> error = MatchManager.start(ctx.getSource().getServer(), arena.get(), mode.get(), MatchManager.soloAllowed(), kills);
         if (error.isPresent()) return fail(ctx, error.get());
-        ctx.getSource().sendSuccess(() -> Component.literal("Match started on " + arena.get().name).withStyle(ChatFormatting.GREEN), true);
+        ctx.getSource().sendSuccess(() -> Component.literal((mode.get().rounds() ? "Match" : "Deathmatch to " + MatchManager.get().map(m -> m.flow.killTarget()).orElse(kills) + " kills") + " started on " + arena.get().name).withStyle(ChatFormatting.GREEN), true);
         return 1;
     }
 

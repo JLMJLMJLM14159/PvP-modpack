@@ -56,7 +56,7 @@ public final class HudOverlay {
         scoreBox(g, font, defX, top, boxW, "DEF", h.defScore(), 0xFF50B0E0, false);
         aliveSquares(g, atkX + boxW, top + 21, h.atkAlive(), h.atkTotal(), 0xFFE05050, true);
         aliveSquares(g, defX, top + 21, h.defAlive(), h.defTotal(), 0xFF50B0E0, false);
-        g.drawCenteredString(font, "Round " + h.round(), cx, top + 21, 0xFFB0B8C0);
+        g.drawCenteredString(font, h.killTarget() > 0 ? "First to " + h.killTarget() : "Round " + h.round(), cx, top + 21, 0xFFB0B8C0);
 
         if ("BUY".equals(h.phase()) && !h.side().isEmpty()) {
             String banner = "BUY PHASE — press B";
@@ -67,11 +67,11 @@ public final class HudOverlay {
 
         // ---- bottom right: money and last change
         if (!h.side().isEmpty()) {
-            String money = "$ " + MONEY.format(h.money());
+            String money = h.killTarget() > 0 ? "$ ∞" : "$ " + MONEY.format(h.money());
             int mx = w - 8 - font.width(money), my = H - 20;
             g.fill(mx - 5, my - 4, w - 3, my + 12, 0xB0101418);
             g.drawString(font, money, mx, my, 0xFF7CFC00);
-            if (ClientState.changeShownAt > 0 && System.currentTimeMillis() - ClientState.changeShownAt < CHANGE_MS && h.lastChange() != 0) {
+            if (h.killTarget() == 0 && ClientState.changeShownAt > 0 && System.currentTimeMillis() - ClientState.changeShownAt < CHANGE_MS && h.lastChange() != 0) {
                 String ch = (h.lastChange() > 0 ? "+" : "−") + MONEY.format(Math.abs(h.lastChange()));
                 g.drawString(font, ch, w - 8 - font.width(ch), my - 14, h.lastChange() > 0 ? 0xFF7CFC00 : 0xFFFF5050);
             }

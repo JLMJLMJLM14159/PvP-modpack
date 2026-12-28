@@ -34,7 +34,7 @@ class MatchFlowTest {
     }
 
     @Test void defaults() {
-        assertEquals(new MatchSettings(20, 115, 40, 5, 12, 13, 30), MatchSettings.defaults());
+        assertEquals(new MatchSettings(20, 115, 40, 5, 12, 13, 30, 50, 15), MatchSettings.defaults());
     }
 
     @Test void startGoesToBuyWith20s() {
@@ -140,5 +140,76 @@ class MatchFlowTest {
     @Test void startWithEmptySideEndsMatchAtOnce() {
         MatchFlow f = new MatchFlow(new BombDefusalRules(), MatchSettings.defaults());
         assertEquals(List.of(new MatchEnded(Optional.of(Side.DEFENDERS))), f.start(new RoundSnapshot(0, 1, false, BombState.NOT_PLANTED)));
+    }
+
+    // ---- deathmatch ----
+
+    private static MatchFlow deathmatch(int target) {
+        MatchFlow f = new MatchFlow(new DeathmatchRules(), MatchSettings.defaults().withKillTarget(target));
+        f.start(FULL);
+        ticks(f, 20);
+        return f;
+    }
+
+    @Test void deathmatchIsOneLongRoundWithoutABomb() {
+        DeathmatchRules r = new DeathmatchRules();
+        assertEquals("deathmatch", r.id());
+        assertFalse(r.usesBomb());
+        assertFalse(r.rounds());
+        assertTrue(new BombDefusalRules().rounds());
+    }
+
+    @Test void deathmatchGoesLiveWithAFifteenMinuteClock() {
+        MatchFlow f = deathmatch(50);
+        assertEquals(Phase.LIVE, f.phase());
+        assertEquals(15 * 60, f.secondsLeft());
+        assertEquals(50, f.killTarget());
+    }
+
+    @Test void deathmatchKillsScoreForTheKillersTeamAndEndAtTheTarget() {
+        MatchFlow f = deathmatch(3);
+        assertEquals(List.of(), f.onKill(Side.ATTACKERS));
+        assertEquals(List.of(), f.onKill(Side.DEFENDERS));
+        assertEquals(List.of(), f.onKill(Side.ATTACKERS));
+        assertEquals(2, f.score(Side.ATTACKERS));
+        assertEquals(1, f.score(Side.DEFENDERS));
+        assertEquals(List.of(new MatchEnded(Optional.of(Side.ATTACKERS))), f.onKill(Side.ATTACKERS));
+        assertEquals(Phase.MATCH_END, f.phase());
+        assertEquals(List.of(), f.onKill(Side.DEFENDERS), "nothing counts after the end");
+    }
+
+    @Test void deathmatchIgnoresATeamBeingWipedOut() {
+        MatchFlow f = deathmatch(3);
+        assertEquals(List.of(), f.onChange(DEFENDERS_DEAD));
+        assertEquals(List.of(), f.onChange(ATTACKERS_DEAD));
+        assertEquals(Phase.LIVE, f.phase());
+    }
+
+    @Test void deathmatchKillsOnlyCountOnceLive() {
+        MatchFlow f = new MatchFlow(new DeathmatchRules(), MatchSettings.defaults().withKillTarget(1));
+        f.start(FULL);
+        assertEquals(List.of(), f.onKill(Side.ATTACKERS));
+        assertEquals(0, f.score(Side.ATTACKERS));
+    }
+
+    @Test void deathmatchClockRunningOutGivesTheLeaderTheWin() {
+        MatchFlow f = deathmatch(50);
+        f.onKill(Side.DEFENDERS);
+        List<FlowEvent> out = ticks(f, 15 * 60);
+        assertEquals(List.of(new MatchEnded(Optional.of(Side.DEFENDERS))), out);
+    }
+
+    @Test void deathmatchTiedAtTheClockIsADraw() {
+        MatchFlow f = deathmatch(50);
+        f.onKill(Side.DEFENDERS);
+        f.onKill(Side.ATTACKERS);
+        assertEquals(List.of(new MatchEnded(Optional.empty())), ticks(f, 15 * 60));
+    }
+
+    @Test void killsDoNothingInBombMode() {
+        MatchFlow f = started();
+        ticks(f, 20);
+        assertEquals(List.of(), f.onKill(Side.ATTACKERS));
+        assertEquals(0, f.score(Side.ATTACKERS));
     }
 }

@@ -154,7 +154,7 @@ public class ReviewFixGameTests {
             check(GunItems.isGun(s.atk().getMainHandItem()), "holding the pistol");
             s.def().hurt(h.getLevel().damageSources().playerAttack(s.atk()), 1f);
             s.def().hurt(h.getLevel().damageSources().genericKill(), 1000f);
-            eq(800 + 300 + 3250, s.m().economy.money(s.atk().getUUID()), "pistol kill reward, not the knife's");
+            eq(800 + 225 + 2400, s.m().economy.money(s.atk().getUUID()), "pistol kill reward, not the knife's");
         } finally {
             cleanup(h, s.atk(), s.def());
         }

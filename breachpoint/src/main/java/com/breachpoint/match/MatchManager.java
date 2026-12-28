@@ -58,11 +58,14 @@ public final class MatchManager {
     private int liveSecondsElapsed;
     private boolean switchedSides;
     private final Map<Side, Integer> roundSize = new EnumMap<>(Side.class);
+    private final Map<UUID, Long> protectedUntil = new HashMap<>();
+    /** How long a respawned player can't be hurt in deathmatch. */
+    public static final int SPAWN_PROTECTION_TICKS = 40;
 
-    private MatchManager(MinecraftServer server, Arena arena, GameMode mode, boolean solo) {
+    private MatchManager(MinecraftServer server, Arena arena, GameMode mode, boolean solo, int killTarget) {
         this.server = server;
         this.arena = arena;
-        this.flow = new MatchFlow(mode, BpConfig.match());
+        this.flow = new MatchFlow(mode, killTarget > 0 ? BpConfig.match().withKillTarget(killTarget) : BpConfig.match());
         this.economy = new Economy(BpConfig.economy());
         this.hooks = ModeRegistry.hooks(mode.id());
         this.solo = solo;
@@ -75,6 +78,11 @@ public final class MatchManager {
 
     /** Starts a match, or returns why it can't. */
     public static Optional<String> start(MinecraftServer server, Arena arena, GameMode mode, boolean solo) {
+        return start(server, arena, mode, solo, 0);
+    }
+
+    /** Starts a match; killTarget is deathmatch's (0: the match.json default). */
+    public static Optional<String> start(MinecraftServer server, Arena arena, GameMode mode, boolean solo, int killTarget) {
         if (current != null) return Optional.of("A match is already running (/bp stop)");
         List<String> problems = ArenaRules.problems(arena.shape(), mode);
         if (!problems.isEmpty()) return Optional.of("Arena " + arena.name + " isn't ready: " + String.join("; ", problems));
@@ -83,12 +91,24 @@ public final class MatchManager {
         boolean hasA = joined.containsValue(Side.ATTACKERS), hasD = joined.containsValue(Side.DEFENDERS);
         if (!solo && (!hasA || !hasD)) return Optional.of("Both teams need at least one player (/bp join attackers|defenders)");
         if (joined.isEmpty()) return Optional.of("Nobody has joined a team (/bp join attackers|defenders)");
-        MatchManager m = new MatchManager(server, arena, mode, solo);
+        MatchManager m = new MatchManager(server, arena, mode, solo, killTarget);
         current = m;
         m.sides.putAll(joined);
         m.economy.resetHalf(m.sides.keySet());
         m.apply(m.flow.start(m.startSnapshot()));
         return Optional.empty();
+    }
+
+    /** Deathmatch: buying is free. */
+    public boolean unlimitedMoney() { return deathmatch(); }
+
+    /** Deathmatch: no rounds; dead players respawn at once and kills score. */
+    public boolean deathmatch() { return !flow.mode().rounds(); }
+
+    /** Deathmatch: just respawned, can't be hurt yet. */
+    public boolean spawnProtected(UUID p) {
+        Long until = protectedUntil.get(p);
+        return until != null && server.overworld().getGameTime() < until;
     }
 
     public void stop() { finish(Optional.empty(), true); }
@@ -149,6 +169,7 @@ public final class MatchManager {
 
     /** Buying is allowed in the buy phase and the first 15 seconds of the round. */
     public boolean isBuyTime() {
+        if (deathmatch()) return flow.phase() == Phase.BUY || flow.phase() == Phase.LIVE; // in your spawn, any time
         return flow.phase() == Phase.BUY || (flow.phase() == Phase.LIVE && liveSecondsElapsed < 15);
     }
 
@@ -192,6 +213,10 @@ public final class MatchManager {
         if (!alive.remove(id)) return;
         Side vSide = sides.get(id);
         KillCredit.Hit hit = cause != null ? cause : credit.creditFor(id, server.overworld().getGameTime()).orElse(null);
+        if (deathmatch()) {
+            deathmatchDeath(victim, vSide, hit, howIfNobody);
+            return;
+        }
         for (var h : BEFORE_DEATH_DROP) h.accept(this, victim);
         dropAndClear(victim);
         victim.setGameMode(GameType.SPECTATOR);
@@ -216,12 +241,60 @@ public final class MatchManager {
         changed();
     }
 
+    /** Deathmatch: keep everything, respawn in your spawn at once; a kill scores and refills the killer. */
+    private void deathmatchDeath(ServerPlayer victim, Side vSide, @Nullable KillCredit.Hit hit, String howIfNobody) {
+        credit.forget(victim.getUUID());
+        String killerName = null;
+        Side kSide = null;
+        ServerPlayer killer = null;
+        Component weapon = Component.literal(howIfNobody);
+        boolean headshot = false;
+        if (hit != null) {
+            kSide = sides.get(hit.attacker());
+            killer = server.getPlayerList().getPlayer(hit.attacker());
+            killerName = killer != null ? killer.getScoreboardName() : null;
+            weapon = hit.weapon();
+            headshot = hit.headshot();
+        }
+        killFeed.accept(new KillInfo(killerName, kSide, victim.getScoreboardName(), vSide, weapon, headshot));
+        if (server.getPlayerList().getPlayer(victim.getUUID()) != null && !victim.hasDisconnected()) respawn(victim, vSide);
+        if (kSide != null && kSide != vSide) {
+            if (killer != null && alive.contains(killer.getUUID())) {
+                com.breachpoint.shop.ShopService.refillAmmo(killer);
+                com.breachpoint.shop.ShopService.topUpGrenades(killer);
+            }
+            apply(flow.onKill(kSide));
+        }
+        if (current == this) onUpdate.accept(this);
+    }
+
+    /** Deathmatch: back into the match at one of your side's spawns, healed, with full ammo and a moment of protection. */
+    private void respawn(ServerPlayer p, Side s) {
+        List<Spawn> spawns = arena.spawns.get(s);
+        Spawn sp = spawns.get(server.overworld().getRandom().nextInt(spawns.size()));
+        Teams.put(p, s);
+        p.setGameMode(GameType.ADVENTURE);
+        p.teleportTo(server.overworld(), sp.pos().x, sp.pos().y, sp.pos().z, sp.yaw(), 0);
+        PlayerRules.heal(p);
+        PlayerRules.freeze(p, flow.phase() == Phase.BUY);
+        giveStarterKit(p, s);
+        com.breachpoint.shop.ShopService.refillAmmo(p);
+        protectedUntil.put(p.getUUID(), server.overworld().getGameTime() + SPAWN_PROTECTION_TICKS);
+        alive.add(p.getUUID());
+    }
+
     public void onLeave(ServerPlayer p) {
         if (alive.contains(p.getUUID())) onDeath(p, null, "left the game");
     }
 
     /** A player logged in: back in their team as a spectator until the next round, or out of the match. */
     public void onJoin(ServerPlayer p) {
+        if (deathmatch() && sides.containsKey(p.getUUID()) && (flow.phase() == Phase.BUY || flow.phase() == Phase.LIVE)) {
+            respawn(p, sides.get(p.getUUID()));
+            com.breachpoint.shop.ShopService.topUpGrenades(p);
+            changed();
+            return;
+        }
         if (sides.containsKey(p.getUUID())) {
             p.setGameMode(GameType.SPECTATOR);
             PlayerRules.freeze(p, false);
@@ -236,6 +309,11 @@ public final class MatchManager {
         alive.remove(p.getUUID());
         p.getInventory().clearContent();
         p.setGameMode(GameType.SPECTATOR);
+        if (deathmatch() && (flow.phase() == Phase.BUY || flow.phase() == Phase.LIVE)) {
+            roundSize.merge(side, 1, Integer::sum);
+            respawn(p, side);
+            com.breachpoint.shop.ShopService.topUpGrenades(p);
+        }
         changed();
     }
 
@@ -307,7 +385,12 @@ public final class MatchManager {
                 PlayerRules.freeze(p, true);
                 giveStarterKit(p, s);
                 com.breachpoint.shop.ShopService.refillAmmo(p);
+                if (deathmatch()) com.breachpoint.shop.ShopService.topUpGrenades(p);
                 alive.add(p.getUUID());
+                if (deathmatch()) {
+                    title(p, Component.literal("Deathmatch"), Component.literal("First team to " + flow.killTarget() + " kills. Press B to buy").withStyle(ChatFormatting.YELLOW));
+                    continue;
+                }
                 Component sub = switchedSides
                         ? Component.literal("Sides switched: you are now ").append(Teams.sideName(s))
                         : Component.literal("Buy phase: press B").withStyle(ChatFormatting.YELLOW);

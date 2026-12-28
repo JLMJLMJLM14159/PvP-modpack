@@ -76,6 +76,10 @@ public final class MatchEvents {
         MatchManager.get().ifPresent(m -> {
             if (!m.isAlive(victim.getUUID())) return;
             if (!(e.getSource().getEntity() instanceof ServerPlayer attacker) || attacker == victim) return;
+            if (m.spawnProtected(victim.getUUID())) {
+                e.setCanceled(true);
+                return;
+            }
             if (m.flow.phase() == Phase.BUY) { // everyone is frozen in spawn; Dustline's spawns can see each other
                 e.setCanceled(true);
                 return;

@@ -50,7 +50,7 @@ public class GrenadeGameTests {
             Vec3 d = s.def().position();
             peaceful(h, () -> grenadeAt(h, s.atk(), GrenadeKind.FRAG, d.add(1.5, 0, 0)).detonate());
             check(!s.m().isAlive(s.def().getUUID()), "defender 1.5 blocks from a frag dies");
-            eq(800 + 300 + 3250, s.m().economy.money(s.atk().getUUID()), "thrower gets the kill reward and the round");
+            eq(800 + 225 + 2400, s.m().economy.money(s.atk().getUUID()), "thrower gets the kill reward and the round");
             check(s.m().isAlive(s.atk().getUUID()), "thrower far away is fine");
         } finally {
             cleanup(h, s.atk(), s.def());

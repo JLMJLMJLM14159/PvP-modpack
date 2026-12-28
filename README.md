@@ -19,10 +19,10 @@ on guns ([Timeless and Classics Zero](https://modrinth.com/mod/timeless-and-clas
 
 ## Install
 
-**Players (singleplayer / joining a server):** import `Breachpoint-1.5.0.mrpack` into a launcher that reads Modrinth
+**Players (singleplayer / joining a server):** import `Breachpoint-1.6.0.mrpack` into a launcher that reads Modrinth
 packs (Modrinth App, Prism Launcher, ATLauncher). Create a new world: it opens straight into the lobby.
 
-**Server:** unzip `Breachpoint-server-1.5.0.zip` and follow its `README.txt`: install NeoForge 21.1.268, run
+**Server:** unzip `Breachpoint-server-1.6.0.zip` and follow its `README.txt`: install NeoForge 21.1.268, run
 `download-mods.sh` (or `download-mods.bat` on Windows) to fetch the other mods from Modrinth, accept the
 EULA, run. The world is already built. Open UDP 24454 for voice chat.
 
@@ -33,7 +33,8 @@ They need the same modpack. Keep **Allow Commands** on (you need it for `/bp sta
 ## How to play
 
 1. In the lobby, right-click a sign: **Attackers**, **Defenders** or **Any team** (or `/bp join attackers|defenders|auto`).
-2. An operator starts a match: `/bp start dustline`, `/bp start foundry` or `/bp start frostbite`.
+2. An operator starts a match: `/bp start dustline`, `/bp start foundry` or `/bp start frostbite` (add `deathmatch` for
+   deathmatch, see below).
 3. **Buy phase** (20 s): you're frozen in spawn and nobody can be hurt. Press **B** to open the buy menu (keys 1–8 switch category).
 4. **Attackers** carry the Breach Charge (one random attacker gets it). Hold **4** on site A or B for 4 s to
    plant it. It explodes after 40 s.
@@ -49,6 +50,21 @@ They need the same modpack. Keep **Allow Commands** on (you need it for `/bp sta
    2 v 3: two thirds), counted at the start of each round.
 8. Dead players watch as spectators until the next round. What you were carrying drops where you died. Switching
    side mid-round counts as dying; you play for your new side from the next round.
+
+### Deathmatch
+
+`/bp start <arena> deathmatch [kills]`, for example `/bp start dustline deathmatch 30` (no number: 50 kills).
+
+- Every kill scores for your team; the first team to the kill target wins. After 15 minutes the team ahead wins
+  (a tie is a draw).
+- Money is unlimited: everything in the buy menu is free and both teams can buy every gun. There's a 20 s buy phase at
+  the start, and after that you can buy whenever you're in your own spawn.
+- Everyone starts with the most grenades they can carry (1 frag, 1 smoke, 2 flashbangs).
+- When you die you keep everything and respawn straight away in your spawn, with full health and ammo and 2 seconds
+  where you can't be hurt.
+- A kill refills your ammo (it reloads your guns too) and your grenades.
+- No charge and no rounds. The kill target and time limit can be changed in `config/breachpoint/match.json`
+  (`killTarget`, `deathmatchMinutes`).
 
 ### Your loadout and keys
 
@@ -80,9 +96,9 @@ Grenades bounce off walls and roll a few blocks on the floor before they stop.
 
 ### Money
 
-You start with $800 (cap $9,000). Round win: $3,250 (or $3,500 by charge). Round loss: $1,400, +$500 for each loss
-in a row, up to $3,400. Planting: +$800 for every attacker, +$300 for the planter. Kills pay by weapon: pistol $300,
-SMG $600, shotgun $900, rifle $300, sniper $100, knife $1,500, grenade $300. Killing a teammate costs $300.
+You start with $800 (cap $9,000). Round win: $2,400 (or $2,600 by charge). Round loss: $1,100, +$400 for each loss
+in a row, up to $2,700. Planting: +$600 for every attacker, +$200 for the planter. Kills pay by weapon: pistol $225,
+SMG $450, shotgun $675, rifle $225, sniper $75, knife $1,125, grenade $225. Killing a teammate costs $300.
 Buying a gun when you already have one in that slot sells the old one for half its price (the buy menu shows how much).
 
 ### Buy menu

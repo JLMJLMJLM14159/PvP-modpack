@@ -65,7 +65,14 @@ public final class ShopScreen extends Screen {
 
     private static Optional<String> opt(String s) { return s.isEmpty() ? Optional.empty() : Optional.of(s); }
 
+    /** Deathmatch: everything is free and both teams can buy every gun (but there's no charge to defuse). */
+    private static boolean free() { return ClientState.hud.killTarget() > 0; }
+
     private PurchaseResult check(ShopEntry e) {
+        if (free()) {
+            if ("defuse_kit".equals(e.itemKind())) return PurchaseResult.WRONG_TEAM;
+            return ShopRules.check(e, e.team().orElse(side()), Integer.MAX_VALUE / 2, loadout(), state.buyTime(), state.inZone(), state.alive());
+        }
         return ShopRules.check(e, side(), state.money() + refund(e), loadout(), state.buyTime(), state.inZone(), state.alive());
     }
 
@@ -77,7 +84,7 @@ public final class ShopScreen extends Screen {
     }
 
     /** Buying a gun sells the one it replaces for half its price. */
-    private int refund(ShopEntry e) { return replaces(e).map(x -> ShopRules.sellBack(x.price())).orElse(0); }
+    private int refund(ShopEntry e) { return free() ? 0 : replaces(e).map(x -> ShopRules.sellBack(x.price())).orElse(0); }
 
     private List<ShopEntry> shown() { return entries.stream().filter(e -> e.category() == tab).toList(); }
 
@@ -90,7 +97,7 @@ public final class ShopScreen extends Screen {
         g.fill(left, top, left + W, top + 2, accent);
         g.drawString(font, "BUY", left + 8, top + 8, 0xFFFFFF);
         g.drawString(font, side() == Side.ATTACKERS ? "Attackers" : "Defenders", left + 34, top + 8, accent);
-        String money = "$" + NumberFormat.getIntegerInstance(Locale.US).format(state.money());
+        String money = free() ? "$ ∞" : "$" + NumberFormat.getIntegerInstance(Locale.US).format(state.money());
         g.drawString(font, money, left + W - 8 - font.width(money), top + 8, 0x7CFC00);
 
         // tabs
@@ -115,7 +122,7 @@ public final class ShopScreen extends Screen {
             g.fill(x0, y, x0 + rowW, y + ROW_H, ok ? (hover ? 0xFF2E3B4A : 0xFF1E2731) : 0xFF15191F);
             g.renderItem(icon(e), x0 + 3, y + 3);
             g.drawString(font, e.name(), x0 + 24, y + 7, ok ? 0xFFFFFF : 0x6A7078);
-            String price = "$" + NumberFormat.getIntegerInstance(Locale.US).format(e.price());
+            String price = free() ? "Free" : "$" + NumberFormat.getIntegerInstance(Locale.US).format(e.price());
             g.drawString(font, price, x0 + rowW - 6 - font.width(price), y + 7, ok ? 0x7CFC00 : (r == PurchaseResult.NOT_ENOUGH_MONEY ? 0xC05050 : 0x6A7078));
             Optional<ShopEntry> old = replaces(e);
             if (r != PurchaseResult.ALREADY_OWNED && old.isPresent() && refund(e) > 0) {
@@ -133,7 +140,8 @@ public final class ShopScreen extends Screen {
         String footer = !state.message().isEmpty() ? state.message()
                 : !state.alive() ? "You can buy again next round"
                 : !state.buyTime() ? "Buy time is over"
-                : !state.inZone() ? "Go back to your spawn to buy" : "Click to buy (a new gun sells the old one for half)   B: close";
+                : !state.inZone() ? "Go back to your spawn to buy"
+                : free() ? "Deathmatch: everything is free   B: close" : "Click to buy (a new gun sells the old one for half)   B: close";
         g.drawString(font, footer, left + 8, top + H - 14, state.message().isEmpty() ? 0x8090A0 : 0xFFD060);
         if (tooltip != null) g.renderTooltip(font, tooltip, mx, my);
     }
@@ -141,7 +149,7 @@ public final class ShopScreen extends Screen {
     /** A row label short enough to sit between the name and the price; the footer and tooltip give the full reason. */
     private static String shortReason(ShopEntry e, PurchaseResult r) {
         return switch (r) {
-            case WRONG_TEAM -> e.team().map(t -> t == Side.ATTACKERS ? "Attackers only" : "Defenders only").orElse("Other team");
+            case WRONG_TEAM -> free() ? "No charge" : e.team().map(t -> t == Side.ATTACKERS ? "Attackers only" : "Defenders only").orElse("Other team");
             case ALREADY_OWNED -> "Owned";
             case CARRY_LIMIT -> "Limit reached";
             case NOT_IN_BUY_ZONE -> "Not in spawn";

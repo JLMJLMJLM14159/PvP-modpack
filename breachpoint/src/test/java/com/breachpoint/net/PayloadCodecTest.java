@@ -17,7 +17,7 @@ class PayloadCodecTest {
 
     @Test
     void hudSyncRoundTrip() {
-        HudSyncPayload p = new HudSyncPayload(true, "PLANTED", 37, 14, 7, 6, 3, 5, 2, 5, 2450, -300, 12, "attackers", "B",
+        HudSyncPayload p = new HudSyncPayload(true, "PLANTED", 37, 14, 7, 6, 3, 5, 2, 5, 2450, -300, 12, "attackers", "B", 50,
                 List.of(new HudSyncPayload.Smoke(10.5, 64, -3.25, 5f), new HudSyncPayload.Smoke(-1, 70, 2, 5f)));
         var b = buf();
         HudSyncPayload.CODEC.encode(b, p);
