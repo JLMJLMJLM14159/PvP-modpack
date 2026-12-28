@@ -69,6 +69,8 @@ public final class MatchEvents {
                 e.setCanceled(true);
                 return;
             }
+            // uneven teams: the smaller side takes less damage from the other
+            if (!m.sideOf(attacker.getUUID()).equals(m.sideOf(victim.getUUID()))) e.setAmount(e.getAmount() * m.damageTaken(victim.getUUID()));
             if (e.getSource().getDirectEntity() == attacker) { // a melee hit: the knife, or hitting with a gun
                 var held = attacker.getMainHandItem();
                 if (GunItems.isKnife(held)) {

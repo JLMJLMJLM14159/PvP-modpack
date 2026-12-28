@@ -57,6 +57,7 @@ public final class MatchManager {
     private int ticks;
     private int liveSecondsElapsed;
     private boolean switchedSides;
+    private final Map<Side, Integer> roundSize = new EnumMap<>(Side.class);
 
     private MatchManager(MinecraftServer server, Arena arena, GameMode mode, boolean solo) {
         this.server = server;
@@ -149,6 +150,13 @@ public final class MatchManager {
     /** Buying is allowed in the buy phase and the first 15 seconds of the round. */
     public boolean isBuyTime() {
         return flow.phase() == Phase.BUY || (flow.phase() == Phase.LIVE && liveSecondsElapsed < 15);
+    }
+
+    /** How much of an enemy's damage this player takes: less on the smaller team (team sizes at round start). */
+    public float damageTaken(UUID victim) {
+        Side s = sides.get(victim);
+        if (s == null || solo) return 1f;
+        return Handicap.damageTaken(roundSize.getOrDefault(s, 0), roundSize.getOrDefault(s.other(), 0));
     }
 
     public boolean inBuyZone(ServerPlayer p) {
@@ -284,6 +292,8 @@ public final class MatchManager {
             for (var type : CLEAR_ON_ROUND_START) level.getEntitiesOfClass(type, arena.bounds.aabb()).forEach(net.minecraft.world.entity.Entity::discard);
         }
         alive.clear();
+        for (Side s : Side.values()) roundSize.put(s, online(s).size());
+        announceHandicap();
         for (Side s : Side.values()) {
             List<ServerPlayer> players = online(s);
             List<Spawn> spawns = arena.spawns.get(s);
@@ -306,6 +316,18 @@ public final class MatchManager {
         }
         switchedSides = false;
         hooks.onRoundStart(this);
+    }
+
+    private void announceHandicap() {
+        if (solo) return;
+        int a = roundSize.get(Side.ATTACKERS), d = roundSize.get(Side.DEFENDERS);
+        if (a == d || a == 0 || d == 0) return;
+        Side small = a < d ? Side.ATTACKERS : Side.DEFENDERS;
+        int pct = Handicap.percent(roundSize.get(small), roundSize.get(small.other()));
+        Component msg = Component.empty().append(Teams.sideName(small))
+                .append(Component.literal(" are outnumbered " + Math.min(a, d) + " v " + Math.max(a, d) + ": they take " + pct + "% damage this round")
+                        .withStyle(ChatFormatting.GRAY));
+        for (ServerPlayer p : onlineAll()) p.sendSystemMessage(msg);
     }
 
     private void giveStarterKit(ServerPlayer p, Side s) {

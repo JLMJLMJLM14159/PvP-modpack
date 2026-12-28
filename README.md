@@ -19,10 +19,10 @@ on guns ([Timeless and Classics Zero](https://modrinth.com/mod/timeless-and-clas
 
 ## Install
 
-**Players (singleplayer / joining a server):** import `Breachpoint-1.3.0.mrpack` into a launcher that reads Modrinth
+**Players (singleplayer / joining a server):** import `Breachpoint-1.4.0.mrpack` into a launcher that reads Modrinth
 packs (Modrinth App, Prism Launcher, ATLauncher). Create a new world: it opens straight into the lobby.
 
-**Server:** unzip `Breachpoint-server-1.3.0.zip` and follow its `README.txt`: install NeoForge 21.1.268, run
+**Server:** unzip `Breachpoint-server-1.4.0.zip` and follow its `README.txt`: install NeoForge 21.1.268, run
 `download-mods.sh` (or `download-mods.bat` on Windows) to fetch the other mods from Modrinth, accept the
 EULA, run. The world is already built. Open UDP 24454 for voice chat.
 
@@ -45,6 +45,8 @@ They need the same modpack. Keep **Allow Commands** on (you need it for `/bp sta
 7. Survivors keep their guns, and every round starts with full ammo. There's no hunger.
    Guns do 30% of TaCZ's damage to players, so a fight lasts: an AK needs 8 body shots or 5 to the head, an AWP
    one headshot or two body shots.
+   Uneven teams are balanced: the smaller side takes less damage from the other in proportion (1 v 2: half damage,
+   2 v 3: two thirds), counted at the start of each round.
 8. Dead players watch as spectators until the next round. What you were carrying drops where you died. Switching
    side mid-round counts as dying; you play for your new side from the next round.
 
