@@ -9,6 +9,19 @@ defenders reach through a door in its north wall. **B** is a yard in the north-e
 with doors on every side and low windows to shoot through sits in the middle. Start it with `/bp start frostbite`.
 **Only in new worlds** (or a new server world): existing worlds keep their two maps.
 
+## Every map dressed up
+
+All three maps got more cover and decoration. Spawns, sites and routes stay where they were.
+
+- **Dustline:** a plaza with a gold-topped obelisk in mid, market stalls with cloth roofs, a ruined house in the
+  west lane, palm trees, awnings on pillars over both spawns, banners, and more crates and low walls on both sites.
+- **Foundry:** storage tanks and shipping containers in both yards, pillars and hanging lamps in the hall, copper
+  pipes along the walls, hazard stripes in the doorways, pallets by both spawns, and more cover on both sites.
+- **Frostbite:** spruce trees, woodpiles, snowmen, lamp posts around the cabin, a chimney and eaves on the cabin
+  with snow on the roof, a rug inside, and a worn dirt track from the attacker spawn.
+
+**Maps only change in new worlds** (or a new server world).
+
 ## Fixes
 
 - **Ammo refills every round.** Every gun you carry into a new round gets a full magazine and its spare

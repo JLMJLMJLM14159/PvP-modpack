@@ -112,7 +112,10 @@ def test_lobby_lists_every_arena():
 
 def _walkable(a):
     v = mw.voxels(a)
-    return {(x, z) for x in range(a.size) for z in range(a.size) if (x, 1, z) not in v and (x, 2, z) not in v}
+
+    def free(c):
+        return c not in v or mw.passable(v[c])
+    return {(x, z) for x in range(a.size) for z in range(a.size) if free((x, 1, z)) and free((x, 2, z))}
 
 
 def test_every_site_reachable_from_both_spawns():
@@ -132,3 +135,37 @@ def test_every_site_reachable_from_both_spawns():
                 assert any(c in seen for c in rect.cells()), f"{a.name}: {side} can't walk to site {site}"
             other = [s for s in a.spawns if s != side][0]
             assert a.spawns[other][0][:2] in seen, f"{a.name}: {side} can't walk to the {other}' spawn"
+
+
+# Blocks a player in Adventure mode can open, use, light or put out: none of them belong in an arena.
+USABLE = ("chest", "barrel", "door", "button", "lever", "furnace", "smoker", "crafting_table", "anvil", "grindstone",
+          "stonecutter", "loom", "cartography", "smithing", "brewing", "flower_pot", "potted_", "candle", "decorated_pot",
+          "hopper", "dispenser", "dropper", "jukebox", "note_block", "bell", "lectern", "enchanting", "beacon", "shulker",
+          "_bed", "cake", "comparator", "repeater", "daylight", "fence_gate", "respawn_anchor", "composter", "cauldron",
+          "campfire", "sign", "tnt", "water", "lava", "sand[", "gravel", "concrete_powder")
+
+
+def test_no_usable_or_falling_blocks():
+    for a in mw.ARENAS:
+        for pos, b in mw.voxels(a).items():
+            name = b.split("[")[0] + ("[" if b.split("[")[0].endswith(":sand") else "")
+            assert not any(u in name for u in USABLE), (a.name, pos, b)
+
+
+def test_every_arena_is_decorated():
+    for a in mw.ARENAS:
+        assert len(a.deco) >= 80, (a.name, len(a.deco))
+        assert len(a.floors) >= 4, (a.name, len(a.floors))
+
+
+def test_spawns_have_room_to_move():
+    for a in mw.ARENAS:
+        free = _walkable(a)
+        for side, spawns in a.spawns.items():
+            for x, z, _ in spawns:
+                assert sum((x + dx, z + dz) in free for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1))) >= 3, (a.name, side, x, z)
+
+
+def test_lines_fit_one_function_run():
+    # a function's commands, nested calls included, are capped at 65,536 per run (maxCommandChainLength)
+    assert len(all_lines()) < 60000
