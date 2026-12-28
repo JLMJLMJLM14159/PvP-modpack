@@ -285,7 +285,49 @@ def foundry() -> Arena:
     )
 
 
-ARENAS = [dustline(), foundry()]
+def frostbite() -> Arena:
+    """Snow and spruce. Defenders hold the north, attackers come from the south. A is the long west lane (defenders
+    drop in through a door in its north wall), B a yard in the north-east with a raised deck; a log cabin with
+    doors on every side and low windows sits in the middle."""
+    wood, cap, log, ice = "minecraft:spruce_planks", "minecraft:spruce_slab", "minecraft:spruce_log", "minecraft:packed_ice"
+    parts = outer("minecraft:stone_bricks") + [
+        # middle cabin
+        walls(Rect(24, 26, 39, 26), 5, wood), walls(Rect(24, 37, 39, 37), 5, wood),
+        walls(Rect(24, 26, 24, 37), 5, wood), walls(Rect(39, 26, 39, 37), 5, wood),
+        Part(Rect(24, 26, 39, 37), 6, 6, "minecraft:dark_oak_planks"),            # roof
+        door(Rect(30, 26, 33, 26)), door(Rect(30, 37, 33, 37)), door(Rect(24, 30, 24, 32)), door(Rect(39, 30, 39, 32)),
+        Part(Rect(26, 26, 28, 26), 2, 3, AIR), Part(Rect(35, 26, 37, 26), 2, 3, AIR),   # windows over a waist-high sill
+        Part(Rect(26, 37, 28, 37), 2, 3, AIR), Part(Rect(35, 37, 37, 37), 2, 3, AIR),
+        # A lane (west): walled off from the middle, defenders come in from the north
+        walls(Rect(18, 20, 19, 52), 5, wood), door(Rect(18, 30, 19, 32)), Part(Rect(18, 20, 19, 52), 6, 6, cap),
+        walls(Rect(1, 18, 19, 19), 5, wood), door(Rect(7, 18, 10, 19)),
+        # east lane and B main
+        walls(Rect(44, 20, 45, 52), 5, wood), door(Rect(44, 40, 45, 42)), Part(Rect(44, 20, 45, 52), 6, 6, cap),
+        walls(Rect(44, 18, 62, 19), 5, wood), door(Rect(52, 18, 55, 19)),
+        # a wall between the defender spawn and B, so B isn't just a step away
+        walls(Rect(42, 1, 43, 11), 5, wood),
+        # cover
+        crate(Rect(5, 26, 6, 27), 2, log), crate(Rect(12, 31, 13, 31), 1, ice), crate(Rect(14, 40, 15, 41), 2, log),
+        crate(Rect(8, 44, 9, 45), 2, ice), crate(Rect(50, 6, 51, 7), 2, log), crate(Rect(54, 46, 55, 47), 2, log),
+        crate(Rect(30, 46, 31, 47), 2, ice), crate(Rect(36, 15, 37, 16), 2, log), crate(Rect(12, 8, 13, 9), 2, ice),
+        crate(Rect(25, 14, 26, 14), 1, log), crate(Rect(28, 31, 29, 32), 1, ice), crate(Rect(35, 29, 35, 30), 2, log),
+        # raised deck on B, stairs climbing east
+        crate(Rect(56, 9, 60, 13), 2, wood),
+    ]
+    stairs = [Stairs(54, 9, "east", 2, 5, "minecraft:spruce_stairs", wood)]
+    return Arena(
+        name="frostbite", ox=2000, oz=0, floor="minecraft:snow_block", parts=parts, stairs=stairs,
+        sites={"A": (Rect(3, 22, 15, 34), "minecraft:light_blue_concrete"), "B": (Rect(47, 3, 60, 14), "minecraft:purple_concrete")},
+        letter_block="minecraft:white_concrete",
+        spawns={
+            "attackers": [(28, 58, 180), (31, 58, 180), (34, 58, 180), (29, 60, 180), (33, 60, 180)],
+            "defenders": [(27, 4, 0), (30, 4, 0), (33, 4, 0), (36, 4, 0), (31, 6, 0)],
+        },
+        buyzones={"attackers": Rect(22, 53, 41, 62), "defenders": Rect(23, 1, 40, 9)},
+    )
+
+
+ARENAS = [dustline(), foundry(), frostbite()]
 
 # ---- the lobby ----
 
@@ -349,7 +391,8 @@ def build_lobby() -> list[str]:
         sy = y + 3 if i < 3 else y + 2
         out.append(sign(x1 + 1, sy, z, "east", [text(lines[0], bold=True)] + [text(t) for t in lines[1:]], wood="birch"))
     # arena list on the east wall
-    out.append(sign(x2 - 1, y + 3, LOBBY_Z, "west", [text("ARENAS", bold=True), text("dustline"), text("foundry"), text("/bp start <name>", color="dark_gray")], wood="spruce"))
+    out.append(sign(x2 - 1, y + 3, LOBBY_Z, "west", [text("ARENAS", bold=True)] + [text(a.name) for a in ARENAS], wood="spruce"))
+    out.append(sign(x2 - 1, y + 2, LOBBY_Z, "west", [text(""), text("/bp start", color="dark_gray"), text("<arena>", color="dark_gray"), text("")], wood="spruce"))
     sx, sy, sz = LOBBY_SPAWN
     out.append(f"execute positioned {sx}.5 {sy} {sz}.5 rotated 180 0 run bp lobby set")
     out.append(f"setworldspawn {sx} {sy} {sz} 180")

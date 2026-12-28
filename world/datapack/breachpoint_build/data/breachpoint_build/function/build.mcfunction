@@ -12,4 +12,5 @@ weather clear
 forceload add -1025 -25 -975 25
 forceload add -16 -16 79 79
 forceload add 984 -16 1079 79
+forceload add 1984 -16 2079 79
 schedule function breachpoint_build:build_2 40t

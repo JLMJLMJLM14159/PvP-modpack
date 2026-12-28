@@ -96,3 +96,39 @@ def test_new_players_spawn_facing_the_join_signs():
     lines = mw.functions()["build_lobby"]
     spawn = next(l for l in lines if l.startswith("setworldspawn "))
     assert spawn.split()[4] == "180"  # yaw 180 faces north, where the signs are
+
+
+def test_frostbite_is_the_third_arena():
+    assert [a.name for a in mw.ARENAS] == ["dustline", "foundry", "frostbite"]
+    origins = [(a.ox, a.oz) for a in mw.ARENAS]
+    assert len(set(origins)) == len(origins)
+
+
+def test_lobby_lists_every_arena():
+    lobby = "\n".join(mw.build_lobby())
+    for a in mw.ARENAS:
+        assert a.name in lobby
+
+
+def _walkable(a):
+    v = mw.voxels(a)
+    return {(x, z) for x in range(a.size) for z in range(a.size) if (x, 1, z) not in v and (x, 2, z) not in v}
+
+
+def test_every_site_reachable_from_both_spawns():
+    from collections import deque
+    for a in mw.ARENAS:
+        free = _walkable(a)
+        for side, spawns in a.spawns.items():
+            start = spawns[0][:2]
+            seen, todo = {start}, deque([start])
+            while todo:
+                x, z = todo.popleft()
+                for n in ((x + 1, z), (x - 1, z), (x, z + 1), (x, z - 1)):
+                    if n in free and n not in seen:
+                        seen.add(n)
+                        todo.append(n)
+            for site, (rect, _) in a.sites.items():
+                assert any(c in seen for c in rect.cells()), f"{a.name}: {side} can't walk to site {site}"
+            other = [s for s in a.spawns if s != side][0]
+            assert a.spawns[other][0][:2] in seen, f"{a.name}: {side} can't walk to the {other}' spawn"

@@ -9,7 +9,7 @@ on guns ([Timeless and Classics Zero](https://modrinth.com/mod/timeless-and-clas
 | Mod | Why |
 |---|---|
 | Breachpoint | the game mode: teams, rounds, economy, buy menu, Breach Charge, grenades, HUD |
-| Forced Template World | every new world is a copy of the Breachpoint map (lobby + 2 arenas) |
+| Forced Template World | every new world is a copy of the Breachpoint map (lobby + 3 arenas) |
 | Timeless and Classics Zero | the guns |
 | Simple Voice Chat | proximity voice |
 | Sodium | rendering performance (client only) |
@@ -19,10 +19,10 @@ on guns ([Timeless and Classics Zero](https://modrinth.com/mod/timeless-and-clas
 
 ## Install
 
-**Players (singleplayer / joining a server):** import `Breachpoint-1.2.0.mrpack` into a launcher that reads Modrinth
+**Players (singleplayer / joining a server):** import `Breachpoint-1.3.0.mrpack` into a launcher that reads Modrinth
 packs (Modrinth App, Prism Launcher, ATLauncher). Create a new world: it opens straight into the lobby.
 
-**Server:** unzip `Breachpoint-server-1.2.0.zip` and follow its `README.txt`: install NeoForge 21.1.268, run
+**Server:** unzip `Breachpoint-server-1.3.0.zip` and follow its `README.txt`: install NeoForge 21.1.268, run
 `download-mods.sh` (or `download-mods.bat` on Windows) to fetch the other mods from Modrinth, accept the
 EULA, run. The world is already built. Open UDP 24454 for voice chat.
 
@@ -33,15 +33,17 @@ They need the same modpack. Keep **Allow Commands** on (you need it for `/bp sta
 ## How to play
 
 1. In the lobby, right-click a sign: **Attackers**, **Defenders** or **Any team** (or `/bp join attackers|defenders|auto`).
-2. An operator starts a match: `/bp start dustline` or `/bp start foundry`.
+2. An operator starts a match: `/bp start dustline`, `/bp start foundry` or `/bp start frostbite`.
 3. **Buy phase** (20 s): you're frozen in spawn and nobody can be hurt. Press **B** to open the buy menu (keys 1–8 switch category).
 4. **Attackers** carry the Breach Charge (one random attacker gets it). Hold right-click on site A or B for 4 s to
    plant it. It explodes after 40 s.
 5. **Defenders** hold right-click on the planted charge for 10 s (5 s with a Defuse Kit) to defuse it. Moving or
    taking damage cancels.
 6. A round is won by killing the other team, by the charge exploding or being defused, or (defenders) when the
-   clock runs out. First to **13** rounds wins; teams swap sides after round 12.
-7. Dead players watch as spectators until the next round. What you were carrying drops where you died. Switching
+   clock runs out. First to **13** rounds wins. After round 12 teams swap sides: attackers defend, defenders attack, and money
+   goes back to $800.
+7. Survivors keep their guns, and every round starts with full ammo. There's no hunger.
+8. Dead players watch as spectators until the next round. What you were carrying drops where you died. Switching
    side mid-round counts as dying; you play for your new side from the next round.
 
 ### Money
@@ -54,7 +56,7 @@ SMG $600, shotgun $900, rifle $300, sniper $100, knife $1,500, grenade $300. Kil
 
 Pistols, SMGs, shotguns, rifles (AK-47 attackers only, M4A1 defenders only), snipers, heavy, gear (Kevlar,
 Kevlar + Helmet, Defuse Kit for defenders) and grenades (carry one frag, one smoke and two flashbangs).
-Buying a second primary replaces the one you hold. You can only buy in your spawn during the buy phase.
+Buying a second primary (or pistol) replaces the one you hold: the old one and its ammo go away. You can only buy in your spawn during the buy phase.
 
 ## Commands
 

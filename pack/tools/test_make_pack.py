@@ -91,3 +91,9 @@ def test_server_zip_downloads_other_mods_instead_of_bundling_them(tmp_path):
 def test_release_notes_exist_for_the_pack_version():
     # the release workflow publishes the text of this file; a missing one fails the release at the very end
     assert (mp.ROOT / f"release-notes/breachpoint-{mp.VERSION}.md").exists()
+
+
+def test_pack_ships_the_mod_version_gradle_builds():
+    props = (mp.ROOT / "breachpoint/gradle.properties").read_text()
+    version = [l.split("=", 1)[1].strip() for l in props.splitlines() if l.startswith("mod_version=")][0]
+    assert f"mods/breachpoint-1.21.1-{version}.jar" in mp.OURS

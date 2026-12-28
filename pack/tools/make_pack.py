@@ -20,7 +20,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 NAME = "Breachpoint"
-VERSION = "1.2.0"  # the pack; the Breachpoint mod itself is still 1.0.0
+VERSION = "1.3.0"  # the pack
+MOD_VERSION = next(l.split("=", 1)[1].strip() for l in (ROOT / "breachpoint/gradle.properties").read_text().splitlines()
+                   if l.startswith("mod_version="))
 MINECRAFT = "1.21.1"
 NEOFORGE = "21.1.268"
 
@@ -40,7 +42,7 @@ REMOTE = [
     ("HXD8kS5O", "unsupported"),  # e4mc 6.2.3
 ]
 OURS = {
-    "mods/breachpoint-1.21.1-1.0.0.jar": ROOT / "breachpoint/build/libs/breachpoint-1.21.1-1.0.0.jar",
+    f"mods/breachpoint-1.21.1-{MOD_VERSION}.jar": ROOT / f"breachpoint/build/libs/breachpoint-1.21.1-{MOD_VERSION}.jar",
     "mods/forcedtemplateworld-1.21.1-2.0.0.jar": ROOT / "forced-template-world/build/libs/forcedtemplateworld-1.21.1-2.0.0.jar",
 }
 CLIENT_ONLY_OURS = {"mods/forcedtemplateworld-1.21.1-2.0.0.jar"}  # the server gets the world already unzipped
