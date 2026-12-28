@@ -3,7 +3,6 @@ package com.breachpoint.shop;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.item.IAmmo;
 import com.tacz.guns.api.item.IGun;
-import com.tacz.guns.api.item.builder.AmmoItemBuilder;
 import com.tacz.guns.api.item.builder.GunItemBuilder;
 import com.tacz.guns.api.item.gun.FireMode;
 import com.tacz.guns.resource.pojo.data.gun.GunData;
@@ -14,7 +13,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.Unbreakable;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -27,7 +25,7 @@ public final class GunItems {
         return id != null && TimelessAPI.getCommonGunIndex(id).isPresent();
     }
 
-    /** A gun with a full magazine plus spare magazines of its ammo. Empty if TaCZ doesn't know the gun. */
+    /** A gun with a full magazine; its spare magazines are kept inside it (TaCZ's own reserve). Empty if TaCZ doesn't know the gun. */
     public static List<ItemStack> gunWithAmmo(String gunId, int spareMagazines) {
         ResourceLocation id = ResourceLocation.tryParse(gunId);
         if (id == null) return List.of();
@@ -39,29 +37,22 @@ public final class GunItems {
         FireMode mode = modes.contains(FireMode.AUTO) ? FireMode.AUTO : modes.isEmpty() ? FireMode.SEMI : modes.get(0);
         ItemStack gun = GunItemBuilder.create().setId(id).setAmmoCount(mag).setAmmoInBarrel(true).setFireMode(mode).build();
         if (gun.isEmpty()) return List.of();
-        List<ItemStack> out = new ArrayList<>();
-        out.add(gun);
-        out.addAll(spareAmmo(gunId, spareMagazines));
-        return out;
+        setReserve(gun, mag * spareMagazines);
+        return List.of(gun);
     }
 
-    /** Ammo items for some magazines of a gun. */
-    public static List<ItemStack> spareAmmo(String gunId, int magazines) {
+    /** The rounds a gun carries besides its magazine. */
+    public static void setReserve(ItemStack gun, int rounds) {
+        IGun g = IGun.getIGunOrNull(gun);
+        if (g == null) return;
+        g.setMaxDummyAmmoAmount(gun, rounds);
+        g.setDummyAmmoAmount(gun, rounds);
+    }
+
+    public static int magazineSize(String gunId) {
         ResourceLocation id = ResourceLocation.tryParse(gunId);
-        if (id == null) return List.of();
-        var index = TimelessAPI.getCommonGunIndex(id);
-        if (index.isEmpty()) return List.of();
-        GunData data = index.get().getGunData();
-        List<ItemStack> out = new ArrayList<>();
-        int ammo = Math.max(1, data.getAmmoAmount()) * magazines;
-        while (ammo > 0) {
-            ItemStack a = AmmoItemBuilder.create().setId(data.getAmmoId()).setCount(ammo).build();
-            int n = Math.min(ammo, a.getMaxStackSize());
-            a.setCount(n);
-            out.add(a);
-            ammo -= n;
-        }
-        return out;
+        if (id == null) return 0;
+        return TimelessAPI.getCommonGunIndex(id).map(i -> Math.max(1, i.getGunData().getAmmoAmount())).orElse(0);
     }
 
     /** A full magazine and a round in the chamber. */

@@ -45,4 +45,7 @@ public final class ShopRules {
             default -> l;
         };
     }
+
+    /** What a gun is sold for when a bought one replaces it. */
+    public static int sellBack(int price) { return Math.max(0, price) / 2; }
 }

@@ -88,6 +88,49 @@ public final class BombService {
 
     // ---- planting ----
 
+    /** Players holding the bomb key (4). */
+    private static final java.util.Set<UUID> keyHeld = new java.util.HashSet<>();
+
+    /** The bomb key went down or up. Attackers hold it to plant, defenders to defuse. */
+    public static void bombKey(ServerPlayer p, boolean down) {
+        if (!down) {
+            if (keyHeld.remove(p.getUUID())) cancelPlant(p, null);
+            return;
+        }
+        MatchManager m = MatchManager.get().orElse(null);
+        if (m == null) return;
+        Side side = m.sideOf(p.getUUID()).orElse(null);
+        if (side == Side.ATTACKERS) {
+            if (!hasCharge(p)) return;
+            Optional<String> refusal = startPlant(p);
+            if (refusal.isPresent()) {
+                p.displayClientMessage(Component.literal(refusal.get()).withStyle(ChatFormatting.YELLOW), true);
+                return;
+            }
+        }
+        if (side != null) keyHeld.add(p.getUUID());
+    }
+
+    /** One tick for everyone holding the bomb key: planting, or holding the defuse. */
+    private static void keyTick(MatchManager m) {
+        for (var it = keyHeld.iterator(); it.hasNext(); ) {
+            ServerPlayer p = m.server.getPlayerList().getPlayer(it.next());
+            if (p == null) { it.remove(); continue; }
+            Side side = m.sideOf(p.getUUID()).orElse(null);
+            if (side == Side.ATTACKERS) {
+                if (!plantTick(p)) it.remove();
+            } else if (side == Side.DEFENDERS) {
+                defuseInteract(p).ifPresent(msg -> p.displayClientMessage(Component.literal(msg).withStyle(ChatFormatting.YELLOW), true));
+            } else it.remove();
+        }
+    }
+
+    static boolean hasCharge(ServerPlayer p) {
+        var inv = p.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) if (isCharge(inv.getItem(i))) return true;
+        return false;
+    }
+
     /** Starts planting, or says why not. */
     public static Optional<String> startPlant(ServerPlayer p) {
         MatchManager m = MatchManager.get().orElse(null);
@@ -107,7 +150,7 @@ public final class BombService {
         if (!m.isAlive(p.getUUID())) return Optional.of("You are not alive this round");
         if (m.bomb() != BombState.NOT_PLANTED) return Optional.of("The charge is already planted");
         if (m.flow.phase() != Phase.LIVE) return Optional.of("Wait for the round to start");
-        if (!isCharge(p.getMainHandItem()) && !isCharge(p.getOffhandItem())) return Optional.of("Hold the charge to plant it");
+        if (!hasCharge(p)) return Optional.of("You don't have the charge");
         return Optional.empty();
     }
 
@@ -142,8 +185,13 @@ public final class BombService {
     }
 
     private static void plant(MatchManager m, ServerPlayer p, String site) {
-        if (isCharge(p.getMainHandItem())) p.getMainHandItem().shrink(1);
-        else p.getOffhandItem().shrink(1);
+        var inv = p.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            if (isCharge(inv.getItem(i))) {
+                inv.getItem(i).shrink(1);
+                break;
+            }
+        }
         m.economy.payPlant(p.getUUID());
         placeCharge(m, p, site);
     }
@@ -216,6 +264,7 @@ public final class BombService {
 
     public static void tick(MatchManager m) {
         now++;
+        keyTick(m);
         keepDropsInBounds(m);
         if (chargePos == null || m.bomb() != BombState.PLANTED || m.flow.phase() != Phase.PLANTED) return;
         ServerLevel level = m.server.overworld();
@@ -336,6 +385,7 @@ public final class BombService {
     /** Stops planting and defusing (round over). The charge block stays until the next round. */
     public static void stopActions() {
         planting.clear();
+        keyHeld.clear();
         defuser = null;
         defuseTicks = 0;
     }

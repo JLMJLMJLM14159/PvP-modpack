@@ -19,10 +19,10 @@ on guns ([Timeless and Classics Zero](https://modrinth.com/mod/timeless-and-clas
 
 ## Install
 
-**Players (singleplayer / joining a server):** import `Breachpoint-1.4.0.mrpack` into a launcher that reads Modrinth
+**Players (singleplayer / joining a server):** import `Breachpoint-1.5.0.mrpack` into a launcher that reads Modrinth
 packs (Modrinth App, Prism Launcher, ATLauncher). Create a new world: it opens straight into the lobby.
 
-**Server:** unzip `Breachpoint-server-1.4.0.zip` and follow its `README.txt`: install NeoForge 21.1.268, run
+**Server:** unzip `Breachpoint-server-1.5.0.zip` and follow its `README.txt`: install NeoForge 21.1.268, run
 `download-mods.sh` (or `download-mods.bat` on Windows) to fetch the other mods from Modrinth, accept the
 EULA, run. The world is already built. Open UDP 24454 for voice chat.
 
@@ -35,9 +35,9 @@ They need the same modpack. Keep **Allow Commands** on (you need it for `/bp sta
 1. In the lobby, right-click a sign: **Attackers**, **Defenders** or **Any team** (or `/bp join attackers|defenders|auto`).
 2. An operator starts a match: `/bp start dustline`, `/bp start foundry` or `/bp start frostbite`.
 3. **Buy phase** (20 s): you're frozen in spawn and nobody can be hurt. Press **B** to open the buy menu (keys 1–8 switch category).
-4. **Attackers** carry the Breach Charge (one random attacker gets it). Hold right-click on site A or B for 4 s to
+4. **Attackers** carry the Breach Charge (one random attacker gets it). Hold **4** on site A or B for 4 s to
    plant it. It explodes after 40 s.
-5. **Defenders** hold right-click on the planted charge for 10 s (5 s with a Defuse Kit, which is used up by the defuse) to defuse it. Moving or
+5. **Defenders** hold **4** next to the planted charge (or right-click it) for 10 s (5 s with a Defuse Kit, which is used up by the defuse) to defuse it. Moving or
    taking damage cancels.
 6. A round is won by killing the other team, by the charge exploding or being defused, or (defenders) when the
    clock runs out. First to **13** rounds wins. After round 12 teams swap sides: attackers defend, defenders attack, and money
@@ -50,11 +50,40 @@ They need the same modpack. Keep **Allow Commands** on (you need it for `/bp sta
 8. Dead players watch as spectators until the next round. What you were carrying drops where you died. Switching
    side mid-round counts as dying; you play for your new side from the next round.
 
+### Your loadout and keys
+
+In a match your hotbar has three fixed slots, like Valorant: **1** primary, **2** secondary (pistol), **3** knife.
+Nothing can be moved around, the inventory screen doesn't open, and the off hand is unused. Ammo is kept inside each
+gun (TaCZ shows it next to the magazine count) and refills every round.
+
+| Key | What it does |
+|---|---|
+| 1 / 2 / 3 or mouse wheel | Primary, pistol, knife |
+| **Q** | Throw a frag grenade |
+| **E** | Throw a smoke grenade |
+| **X** | Throw a flashbang |
+| **4** (hold) | Plant the charge (attackers) or defuse it (defenders) |
+| **F** | Swap for the gun on the floor you're looking at (the gun in that slot drops in its place) |
+| **Y** | Drop the gun in your hands, for a teammate |
+| **B** | Buy menu |
+
+All of these can be changed in Options > Controls > Key Binds > Breachpoint. Guns on the floor are only picked up
+with F, never by walking over them; grenades and the charge are still picked up by walking over them.
+
+### Grenades
+
+- **Frag**: goes off after 2 s; heavy damage up close, less further out, and a push. Walls and cover protect you.
+- **Smoke**: blooms into a 5-block cloud for 15 s that nobody can see through.
+- **Flashbang**: goes off after 1.5 s and whites out anyone looking at it within 20 blocks (not through walls or smokes).
+
+Grenades bounce off walls and roll a few blocks on the floor before they stop.
+
 ### Money
 
 You start with $800 (cap $9,000). Round win: $3,250 (or $3,500 by charge). Round loss: $1,400, +$500 for each loss
 in a row, up to $3,400. Planting: +$800 for every attacker, +$300 for the planter. Kills pay by weapon: pistol $300,
 SMG $600, shotgun $900, rifle $300, sniper $100, knife $1,500, grenade $300. Killing a teammate costs $300.
+Buying a gun when you already have one in that slot sells the old one for half its price (the buy menu shows how much).
 
 ### Buy menu
 

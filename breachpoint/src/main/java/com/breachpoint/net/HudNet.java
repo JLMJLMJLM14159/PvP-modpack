@@ -23,6 +23,7 @@ public final class HudNet {
     public static Consumer<HudSyncPayload> onHud = p -> {};
     public static Consumer<KillFeedPayload> onKill = p -> {};
     public static Consumer<FlashPayload> onFlash = p -> {};
+    public static Consumer<ShakePayload> onShake = p -> {};
     /** Smoke clouds to send with the HUD (filled in by the grenades). */
     public static Supplier<List<HudSyncPayload.Smoke>> smokes = List::of;
 
@@ -30,6 +31,7 @@ public final class HudNet {
         r.playToClient(HudSyncPayload.TYPE, HudSyncPayload.CODEC, (p, ctx) -> onHud.accept(p));
         r.playToClient(KillFeedPayload.TYPE, KillFeedPayload.CODEC, (p, ctx) -> onKill.accept(p));
         r.playToClient(FlashPayload.TYPE, FlashPayload.CODEC, (p, ctx) -> onFlash.accept(p));
+        r.playToClient(ShakePayload.TYPE, ShakePayload.CODEC, (p, ctx) -> onShake.accept(p));
     }
 
     /** Hooks the HUD into the match. Called once at mod setup. */

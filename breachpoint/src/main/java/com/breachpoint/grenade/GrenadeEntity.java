@@ -37,7 +37,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * A thrown grenade. Bounces off blocks (0.4 restitution) and comes to rest on the ground; passes through players.
+ * A thrown grenade. Bounces off walls (0.4 restitution) and the floor (0.3, losing half its roll) and comes to rest
+ * on the ground; passes through players.
  * Frag goes off after 40 ticks, flash after 30, smoke when it rests (or after 60 ticks) and then burns for 15 s.
  */
 public class GrenadeEntity extends ThrowableItemProjectile {
@@ -45,6 +46,8 @@ public class GrenadeEntity extends ThrowableItemProjectile {
     public static final double FRAG_RADIUS = 6, SMOKE_RADIUS = 5;
     public static final float FRAG_MAX_DAMAGE = 30;
     static final double RESTITUTION = 0.4, FRICTION = 0.7;
+    /** Bounces off the floor lose more: a grenade rolls a few blocks, not across the map. */
+    static final double FLOOR_RESTITUTION = 0.3, FLOOR_FRICTION = 0.5, REST_SPEED = 0.2;
 
     private static final EntityDataAccessor<Byte> KIND = SynchedEntityData.defineId(GrenadeEntity.class, EntityDataSerializers.BYTE);
     /** Burning smokes on the server, for the HUD (name tags) and the tests. */
@@ -90,13 +93,15 @@ public class GrenadeEntity extends ThrowableItemProjectile {
         Direction face = hit.getDirection();
         Vec3 n = Vec3.atLowerCornerOf(face.getNormal());
         setPos(hit.getLocation().add(n.scale(0.02)));
-        if (face == Direction.UP && Math.abs(v.y) < 0.15) {
+        if (face == Direction.UP && Math.abs(v.y) < REST_SPEED) {
             rest();
             return;
         }
         Vec3 bounced = switch (face.getAxis()) {
             case X -> new Vec3(-v.x * RESTITUTION, v.y * FRICTION, v.z * FRICTION);
-            case Y -> new Vec3(v.x * FRICTION, -v.y * RESTITUTION, v.z * FRICTION);
+            case Y -> face == Direction.UP
+                    ? new Vec3(v.x * FLOOR_FRICTION, -v.y * FLOOR_RESTITUTION, v.z * FLOOR_FRICTION)
+                    : new Vec3(v.x * FRICTION, -v.y * RESTITUTION, v.z * FRICTION);
             case Z -> new Vec3(v.x * FRICTION, v.y * FRICTION, -v.z * RESTITUTION);
         };
         setDeltaMovement(bounced);
@@ -117,7 +122,11 @@ public class GrenadeEntity extends ThrowableItemProjectile {
         } else {
             super.tick();
         }
-        if (level().isClientSide || isRemoved()) return;
+        if (level().isClientSide) {
+            if (!resting && !isRemoved()) GrenadeEffects.trail(level(), kind(), position());
+            return;
+        }
+        if (isRemoved()) return;
         age++;
         switch (kind()) {
             case FRAG -> { if (age >= FRAG_FUSE) detonate(); }
@@ -140,7 +149,7 @@ public class GrenadeEntity extends ThrowableItemProjectile {
                 burning = true;
                 SMOKES.add(this);
                 MatchManager.get().ifPresent(com.breachpoint.net.HudNet::sync);
-                level.playSound(null, getX(), getY(), getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 1.0f, 0.6f);
+                GrenadeEffects.smokePop(level, smokeCentre());
                 burn();
             }
         }
@@ -148,16 +157,35 @@ public class GrenadeEntity extends ThrowableItemProjectile {
 
     private void frag(ServerLevel level) {
         level.explode(this, getX(), getY(), getZ(), 0f, Level.ExplosionInteraction.NONE);
-        level.sendParticles(ParticleTypes.EXPLOSION, getX(), getY() + 0.3, getZ(), 4, 0.6, 0.3, 0.6, 0);
+        GrenadeEffects.frag(level, position());
         Entity owner = getOwner();
+        Vec3 at = position().add(0, 0.3, 0);
         for (ServerPlayer p : level.players()) {
             if (p.isSpectator()) continue;
             double d = p.getBoundingBox().getCenter().distanceTo(position());
-            if (d >= FRAG_RADIUS) continue;
+            if (d < GrenadeEffects.SHAKE_RANGE) Net.send(p, new com.breachpoint.net.ShakePayload((float) (1 - d / GrenadeEffects.SHAKE_RANGE)));
+            if (d >= FRAG_RADIUS || behindCover(level, at, p)) continue;
             if (owner instanceof ServerPlayer thrower) creditHit(p, thrower, "Frag Grenade");
-            p.hurt(com.breachpoint.BpDamage.source(level, com.breachpoint.BpDamage.GRENADE, this, owner), (float) (FRAG_MAX_DAMAGE * (1 - d / FRAG_RADIUS)));
+            float falloff = (float) (1 - d / FRAG_RADIUS);
+            p.hurt(com.breachpoint.BpDamage.source(level, com.breachpoint.BpDamage.GRENADE, this, owner), FRAG_MAX_DAMAGE * falloff);
+            Vec3 push = p.position().subtract(position()).multiply(1, 0, 1);
+            push = push.lengthSqr() < 1e-4 ? Vec3.ZERO : push.normalize();
+            p.push(push.x * 0.6 * falloff, 0.25 * falloff, push.z * 0.6 * falloff);
+            p.hurtMarked = true;
         }
         discard();
+    }
+
+    /** True when blocks stand between the blast and the player's feet, body and eyes alike. */
+    static boolean behindCover(ServerLevel level, Vec3 from, ServerPlayer p) {
+        net.minecraft.core.BlockPos at = net.minecraft.core.BlockPos.containing(from);
+        if (!level.getBlockState(at).getCollisionShape(level, at).isEmpty()) return false; // wedged in a block: no cover check
+        Vec3[] points = {p.position().add(0, 0.2, 0), p.getBoundingBox().getCenter(), p.getEyePosition()};
+        for (Vec3 to : points) {
+            HitResult hit = level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+            if (hit.getType() != HitResult.Type.BLOCK) return false;
+        }
+        return true;
     }
 
     private static void creditHit(ServerPlayer victim, ServerPlayer thrower, String weapon) {
@@ -166,10 +194,9 @@ public class GrenadeEntity extends ThrowableItemProjectile {
     }
 
     private void flash(ServerLevel level) {
-        level.sendParticles(ParticleTypes.FLASH, getX(), getY() + 0.2, getZ(), 1, 0, 0, 0, 0);
-        level.sendParticles(ParticleTypes.FIREWORK, getX(), getY() + 0.2, getZ(), 20, 0.1, 0.1, 0.1, 0.15);
-        level.playSound(null, getX(), getY(), getZ(), SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.PLAYERS, 3.0f, 1.4f);
+        GrenadeEffects.flash(level, position());
         Vec3 at = position().add(0, 0.2, 0);
+        List<GrenadeEntity> smokes = activeSmokes();
         for (ServerPlayer p : level.players()) {
             if (p.isSpectator()) continue;
             Vec3 eyes = p.getEyePosition();
@@ -177,6 +204,8 @@ public class GrenadeEntity extends ThrowableItemProjectile {
             if (d >= FlashMath.RANGE) continue;
             HitResult wall = level.clip(new ClipContext(eyes, at, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, p));
             if (wall.getType() == HitResult.Type.BLOCK) continue;
+            if (smokes.stream().anyMatch(sm -> sm != this && FlashMath.segmentHitsSphere(eyes.x, eyes.y, eyes.z, at.x, at.y, at.z,
+                    sm.smokeCentre().x, sm.smokeCentre().y, sm.smokeCentre().z, SMOKE_RADIUS * 0.9))) continue;
             double dot = p.getLookAngle().dot(at.subtract(eyes).normalize());
             int ticks = FlashMath.flashTicks(dot, d);
             if (ticks <= 0) continue;
@@ -192,6 +221,7 @@ public class GrenadeEntity extends ThrowableItemProjectile {
             discard();
             return;
         }
+        if (smokeAge % 30 == 0) level.playSound(null, getX(), getY(), getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.25f, 0.5f);
         if (smokeAge % 4 != 1) return;
         // The cloud itself is drawn by each client from the smoke list in the HUD sync (see client.SmokeClouds).
         Vec3 c = smokeCentre();

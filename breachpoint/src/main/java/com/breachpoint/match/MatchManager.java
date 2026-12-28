@@ -316,6 +316,7 @@ public final class MatchManager {
         }
         switchedSides = false;
         hooks.onRoundStart(this);
+        for (ServerPlayer p : onlineAll()) Slots.arrange(p); // the charge and any leftovers off the hotbar
     }
 
     private void announceHandicap() {
@@ -332,13 +333,12 @@ public final class MatchManager {
 
     private void giveStarterKit(ServerPlayer p, Side s) {
         var inv = p.getInventory();
-        boolean hasKnife = false, hasGun = false;
-        for (ItemStack st : inv.items) {
-            if (GunItems.isKnife(st)) hasKnife = true;
-            if (GunItems.isGun(st)) hasGun = true;
+        Slots.arrange(p);
+        if (!GunItems.isKnife(inv.items.get(Slots.KNIFE))) inv.items.set(Slots.KNIFE, GunItems.knife());
+        if (inv.items.get(Slots.SECONDARY).isEmpty()) {
+            GunItems.gunWithAmmo(s == Side.ATTACKERS ? "tacz:glock_17" : "tacz:p320", 2).forEach(g -> inv.items.set(Slots.SECONDARY, g));
         }
-        if (!hasKnife) inv.add(GunItems.knife());
-        if (!hasGun) GunItems.gunWithAmmo(s == Side.ATTACKERS ? "tacz:glock_17" : "tacz:p320", 2).forEach(inv::add);
+        Slots.select(p, inv.items.get(Slots.PRIMARY).isEmpty() ? Slots.SECONDARY : Slots.PRIMARY);
     }
 
     private void livePhase() {

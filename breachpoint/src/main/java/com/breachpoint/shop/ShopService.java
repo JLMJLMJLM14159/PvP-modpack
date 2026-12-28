@@ -4,6 +4,7 @@ import com.breachpoint.Breachpoint;
 import com.breachpoint.config.BpConfig;
 import com.breachpoint.core.*;
 import com.breachpoint.match.MatchManager;
+import com.breachpoint.match.Slots;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -58,14 +59,17 @@ public final class ShopService {
         Optional<Side> side = m.sideOf(p.getUUID());
         if (side.isEmpty()) return PurchaseResult.DEAD;
         Loadout l = loadout(p);
-        PurchaseResult r = ShopRules.check(e, side.get(), m.economy.money(p.getUUID()), l, m.isBuyTime(), m.inBuyZone(p), m.isAlive(p.getUUID()));
+        int refund = sellValue(p, e);
+        PurchaseResult r = ShopRules.check(e, side.get(), m.economy.money(p.getUUID()) + refund, l, m.isBuyTime(), m.inBuyZone(p), m.isAlive(p.getUUID()));
         if (r != PurchaseResult.OK) return r;
         List<ItemStack> items = make(e);
         if (items.isEmpty()) {
             Breachpoint.LOGGER.warn("Could not make the items for shop entry {}", e.id());
             return PurchaseResult.NOT_BUY_TIME;
         }
-        if (!m.economy.spend(p.getUUID(), e.price())) return PurchaseResult.NOT_ENOUGH_MONEY;
+        int net = e.price() - refund; // the gun it replaces is sold for half its price
+        if (net >= 0 && !m.economy.spend(p.getUUID(), net)) return PurchaseResult.NOT_ENOUGH_MONEY;
+        if (net < 0) m.economy.add(p.getUUID(), -net);
         give(p, e, items);
         afterPurchase.accept(p);
         MatchManager.onUpdate.accept(m);
@@ -84,6 +88,18 @@ public final class ShopService {
                 if (held + stack.getCount() > limit) e.setCanPickup(net.neoforged.neoforge.common.util.TriState.FALSE);
             });
         });
+    }
+
+    /** What buying this entry gets back by selling the gun it replaces (0 if it replaces nothing). */
+    public static int sellValue(ServerPlayer p, ShopEntry e) {
+        if (!e.isGun()) return 0;
+        int slot = e.isSecondary() ? Slots.SECONDARY : Slots.PRIMARY;
+        return GunItems.gunId(p.getInventory().items.get(slot)).map(ShopService::price).map(ShopRules::sellBack).orElse(0);
+    }
+
+    /** A gun's shop price (0 for one the shop doesn't sell). */
+    public static int price(String gunId) {
+        return entries().stream().filter(x -> x.isGun() && x.itemId().equals(gunId)).mapToInt(ShopEntry::price).findFirst().orElse(0);
     }
 
     /** What the player carries, as the shop rules see it. */
@@ -108,7 +124,7 @@ public final class ShopService {
         return new Loadout(primary, secondary, vest, helmet, kit, Map.copyOf(grenades));
     }
 
-    static boolean isPistol(String gunId) {
+    public static boolean isPistol(String gunId) {
         return entries().stream().anyMatch(e -> e.isGun() && e.itemId().equals(gunId) && e.category() == ShopCategory.PISTOLS);
     }
 
@@ -133,52 +149,25 @@ public final class ShopService {
 
     private static void give(ServerPlayer p, ShopEntry e, List<ItemStack> items) {
         var inv = p.getInventory();
-        List<ItemStack> rest = new ArrayList<>(items);
-        if (e.isGun()) {
-            // The new gun takes the old one's slot; the old gun and its spare ammo are gone (nothing on the floor).
-            for (int i = 0; i < inv.items.size(); i++) {
-                Optional<String> gun = GunItems.gunId(inv.items.get(i));
-                if (gun.isPresent() && isPistol(gun.get()) == e.isSecondary()) {
-                    inv.items.set(i, rest.remove(0));
-                    break;
-                }
-            }
-            removeUnusedAmmo(p);
-        }
-        for (ItemStack s : rest) {
+        for (ItemStack s : items) {
+            int slot = Slots.slotFor(s);
             if (s.is(Items.IRON_CHESTPLATE)) p.setItemSlot(EquipmentSlot.CHEST, s);
             else if (s.is(Items.IRON_HELMET)) p.setItemSlot(EquipmentSlot.HEAD, s);
-            else inv.add(s); // a full inventory just doesn't get it: never dropped
+            else if (slot >= 0) inv.items.set(slot, s); // a new gun takes its slot; the old one was sold
+            else inv.add(s);
         }
+        Slots.arrange(p);
     }
 
-    /** Ammo items for guns the player no longer carries. */
-    private static void removeUnusedAmmo(ServerPlayer p) {
-        var inv = p.getInventory();
-        Set<net.minecraft.resources.ResourceLocation> used = new HashSet<>();
-        for (ItemStack s : allSlots(p)) GunItems.gunId(s).flatMap(GunItems::ammoIdOfGun).ifPresent(used::add);
-        for (var list : List.of(inv.items, inv.offhand)) {
-            for (int i = 0; i < list.size(); i++) {
-                Optional<net.minecraft.resources.ResourceLocation> a = GunItems.ammoId(list.get(i));
-                if (a.isPresent() && !used.contains(a.get())) list.set(i, ItemStack.EMPTY);
-            }
-        }
-    }
-
-    /** Start of a round: every carried gun gets a full magazine and the shop's spare magazines again. */
+    /** Start of a round: every carried gun gets a full magazine and the shop's spare magazines again (kept inside the gun). */
     public static void refillAmmo(ServerPlayer p) {
-        var inv = p.getInventory();
-        for (var list : List.of(inv.items, inv.offhand)) {
-            for (int i = 0; i < list.size(); i++) if (GunItems.ammoId(list.get(i)).isPresent()) list.set(i, ItemStack.EMPTY);
-        }
-        List<ItemStack> spare = new ArrayList<>();
         for (ItemStack s : allSlots(p)) {
             Optional<String> gun = GunItems.gunId(s);
             if (gun.isEmpty()) continue;
             GunItems.fillMagazine(s);
-            spare.addAll(GunItems.spareAmmo(gun.get(), spareMagazines(gun.get())));
+            GunItems.setReserve(s, GunItems.magazineSize(gun.get()) * spareMagazines(gun.get()));
         }
-        spare.forEach(inv::add);
+        Slots.arrange(p);
     }
 
     static int spareMagazines(String gunId) {

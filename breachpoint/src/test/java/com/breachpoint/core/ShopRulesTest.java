@@ -82,4 +82,11 @@ class ShopRulesTest {
     @Test void kitOwnedOnce() {
         assertEquals(PurchaseResult.ALREADY_OWNED, check(KIT, Side.DEFENDERS, 5000, ShopRules.apply(KIT, EMPTY)));
     }
+
+    @Test void aReplacedGunSellsForHalfItsPrice() {
+        assertEquals(1350, ShopRules.sellBack(2700));
+        assertEquals(100, ShopRules.sellBack(200));
+        assertEquals(112, ShopRules.sellBack(225));
+        assertEquals(0, ShopRules.sellBack(0));
+    }
 }

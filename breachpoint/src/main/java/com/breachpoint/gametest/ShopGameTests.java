@@ -33,9 +33,8 @@ public class ShopGameTests {
             eq(PurchaseResult.OK, ShopService.buy(s.atk(), "ak47"), "buy");
             eq(0, s.m().economy.money(s.atk().getUUID()), "money left");
             eq(1L, countGun(s.atk(), "tacz:ak47"), "has the AK");
-            int ammo = s.atk().getInventory().items.stream().filter(st -> !GunItems.isGun(st) && st.getItem().toString().contains("ammo"))
-                    .mapToInt(ItemStack::getCount).sum();
-            check(ammo >= 60, "two spare magazines of ammo, got " + ammo);
+            int ammo = RoundFixGameTests.ammo(s.atk(), "tacz:ak47");
+            check(ammo >= 60, "two spare magazines of ammo inside the gun, got " + ammo);
             eq(PurchaseResult.WRONG_TEAM, ShopService.buy(s.def(), "ak47"), "defenders can't buy the AK");
         } finally {
             cleanup(h, s.atk(), s.def());
@@ -78,17 +77,20 @@ public class ShopGameTests {
             s.m().economy.add(s.atk().getUUID(), 9000);
             eq(PurchaseResult.OK, ShopService.buy(s.atk(), "ak47"), "buy AK");
             int akSlot = slotOf(s.atk(), "tacz:ak47");
+            int before = s.m().economy.money(s.atk().getUUID());
             eq(PurchaseResult.OK, ShopService.buy(s.atk(), "aug"), "buy AUG");
+            eq(before - 3000 + 2700 / 2, s.m().economy.money(s.atk().getUUID()), "the AK is sold for half its price");
             eq(0L, countGun(s.atk(), "tacz:ak47"), "AK no longer carried");
             eq(1L, countGun(s.atk(), "tacz:aug"), "AUG carried");
             eq(akSlot, slotOf(s.atk(), "tacz:aug"), "AUG takes the AK's slot");
             boolean dropped = h.getLevel().getEntitiesOfClass(ItemEntity.class, s.atk().getBoundingBox().inflate(8))
                     .stream().anyMatch(e -> GunItems.isGun(e.getItem()) || GunItems.ammoId(e.getItem()).isPresent());
             check(!dropped, "nothing dropped on the ground");
-            eq(0, RoundFixGameTests.ammo(s.atk(), "tacz:ak47"), "the AK's spare ammo goes with it");
             check(RoundFixGameTests.ammo(s.atk(), "tacz:aug") > 0, "the AUG's spare ammo");
             eq(1L, countGun(s.atk(), "tacz:glock_17"), "pistol kept");
+            before = s.m().economy.money(s.atk().getUUID());
             eq(PurchaseResult.OK, ShopService.buy(s.atk(), "deagle"), "buy a pistol");
+            eq(before - 700 + 200 / 2, s.m().economy.money(s.atk().getUUID()), "the Glock is sold for half its price");
             eq(0L, countGun(s.atk(), "tacz:glock_17"), "Glock replaced");
             check(RoundFixGameTests.ammo(s.atk(), "tacz:aug") > 0, "AUG ammo kept when buying a pistol");
         } finally {

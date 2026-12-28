@@ -32,6 +32,20 @@ public final class Net {
                 sendShopState(sp, false, ShopService.describe(res).getString());
             }
         });
+        r.playToServer(LoadoutKeyPayload.TYPE, LoadoutKeyPayload.CODEC, (p, ctx) -> {
+            if (!(ctx.player() instanceof ServerPlayer sp)) return;
+            java.util.Optional<String> why = switch (p.key()) {
+                case LoadoutKeyPayload.PICKUP -> com.breachpoint.match.WeaponPickup.tryPickup(sp);
+                case LoadoutKeyPayload.FRAG -> com.breachpoint.grenade.GrenadeItem.throwFrom(sp, com.breachpoint.grenade.GrenadeKind.FRAG);
+                case LoadoutKeyPayload.SMOKE -> com.breachpoint.grenade.GrenadeItem.throwFrom(sp, com.breachpoint.grenade.GrenadeKind.SMOKE);
+                case LoadoutKeyPayload.FLASH -> com.breachpoint.grenade.GrenadeItem.throwFrom(sp, com.breachpoint.grenade.GrenadeKind.FLASH);
+                case LoadoutKeyPayload.BOMB -> { com.breachpoint.bomb.BombService.bombKey(sp, p.down()); yield java.util.Optional.<String>empty(); }
+                case LoadoutKeyPayload.DROP -> com.breachpoint.match.WeaponPickup.dropHeld(sp);
+                default -> java.util.Optional.<String>empty();
+            };
+            why.filter(w -> !w.isEmpty()).ifPresent(w -> sp.displayClientMessage(net.minecraft.network.chat.Component.literal(w)
+                    .withStyle(net.minecraft.ChatFormatting.YELLOW), true));
+        });
         r.playToClient(ShopStatePayload.TYPE, ShopStatePayload.CODEC, (p, ctx) -> onShopState.accept(p));
         HudNet.register(r);
     }

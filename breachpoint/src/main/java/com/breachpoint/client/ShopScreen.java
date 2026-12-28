@@ -66,8 +66,18 @@ public final class ShopScreen extends Screen {
     private static Optional<String> opt(String s) { return s.isEmpty() ? Optional.empty() : Optional.of(s); }
 
     private PurchaseResult check(ShopEntry e) {
-        return ShopRules.check(e, side(), state.money(), loadout(), state.buyTime(), state.inZone(), state.alive());
+        return ShopRules.check(e, side(), state.money() + refund(e), loadout(), state.buyTime(), state.inZone(), state.alive());
     }
+
+    /** The gun this entry would replace (same slot), if any. */
+    private Optional<ShopEntry> replaces(ShopEntry e) {
+        if (!e.isGun()) return Optional.empty();
+        String held = e.isSecondary() ? state.secondary() : state.primary();
+        return entries.stream().filter(x -> x.isGun() && x.itemId().equals(held)).findFirst();
+    }
+
+    /** Buying a gun sells the one it replaces for half its price. */
+    private int refund(ShopEntry e) { return replaces(e).map(x -> ShopRules.sellBack(x.price())).orElse(0); }
 
     private List<ShopEntry> shown() { return entries.stream().filter(e -> e.category() == tab).toList(); }
 
@@ -107,6 +117,11 @@ public final class ShopScreen extends Screen {
             g.drawString(font, e.name(), x0 + 24, y + 7, ok ? 0xFFFFFF : 0x6A7078);
             String price = "$" + NumberFormat.getIntegerInstance(Locale.US).format(e.price());
             g.drawString(font, price, x0 + rowW - 6 - font.width(price), y + 7, ok ? 0x7CFC00 : (r == PurchaseResult.NOT_ENOUGH_MONEY ? 0xC05050 : 0x6A7078));
+            Optional<ShopEntry> old = replaces(e);
+            if (r != PurchaseResult.ALREADY_OWNED && old.isPresent() && refund(e) > 0) {
+                String sell = "sells " + old.get().name() + " +$" + NumberFormat.getIntegerInstance(Locale.US).format(refund(e));
+                g.drawString(font, sell, x0 + rowW - 6 - font.width(price) - 8 - font.width(sell), y + 7, ok ? 0x9FC870 : 0x5A6A50);
+            }
             if (!ok && r != PurchaseResult.NOT_ENOUGH_MONEY) {
                 String why = shortReason(e, r);
                 g.drawString(font, why, x0 + rowW - 6 - font.width(price) - 8 - font.width(why), y + 7, 0x8A6A40);
@@ -118,7 +133,7 @@ public final class ShopScreen extends Screen {
         String footer = !state.message().isEmpty() ? state.message()
                 : !state.alive() ? "You can buy again next round"
                 : !state.buyTime() ? "Buy time is over"
-                : !state.inZone() ? "Go back to your spawn to buy" : "Click to buy   1-8: category   B / Esc: close";
+                : !state.inZone() ? "Go back to your spawn to buy" : "Click to buy (a new gun sells the old one for half)   B: close";
         g.drawString(font, footer, left + 8, top + H - 14, state.message().isEmpty() ? 0x8090A0 : 0xFFD060);
         if (tooltip != null) g.renderTooltip(font, tooltip, mx, my);
     }

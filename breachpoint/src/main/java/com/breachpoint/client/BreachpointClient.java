@@ -19,7 +19,15 @@ public final class BreachpointClient {
     private BreachpointClient() {}
 
     public static void init(IEventBus modBus) {
-        modBus.addListener((RegisterKeyMappingsEvent e) -> e.register(SHOP_KEY));
+        modBus.addListener((RegisterKeyMappingsEvent e) -> {
+            e.register(SHOP_KEY);
+            for (KeyMapping k : LoadoutClient.ALL) e.register(k);
+        });
+        NeoForge.EVENT_BUS.addListener(LoadoutClient::preTick);
+        NeoForge.EVENT_BUS.addListener(LoadoutClient::postTick);
+        NeoForge.EVENT_BUS.addListener(LoadoutClient::onScroll);
+        NeoForge.EVENT_BUS.addListener(LoadoutClient::onScreen);
+        NeoForge.EVENT_BUS.addListener(LoadoutClient::onLayer);
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
             while (SHOP_KEY.consumeClick()) {
                 if (Minecraft.getInstance().getConnection() != null && Minecraft.getInstance().getConnection().hasChannel(OpenShopRequest.TYPE)) {
@@ -33,6 +41,8 @@ public final class BreachpointClient {
         com.breachpoint.net.HudNet.onHud = ClientState::onHud;
         com.breachpoint.net.HudNet.onKill = KillFeed::onKill;
         com.breachpoint.net.HudNet.onFlash = ClientState::onFlash;
+        com.breachpoint.net.HudNet.onShake = ClientState::onShake;
+        NeoForge.EVENT_BUS.addListener(ClientState::shakeCamera);
         modBus.addListener((net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers e) ->
                 e.registerEntityRenderer(com.breachpoint.BpItems.GRENADE.get(), net.minecraft.client.renderer.entity.ThrownItemRenderer::new));
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderGuiLayerEvent.Pre e) -> {

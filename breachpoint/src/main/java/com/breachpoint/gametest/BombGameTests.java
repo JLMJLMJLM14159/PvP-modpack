@@ -27,11 +27,9 @@ public class BombGameTests {
         return p.getInventory().items.stream().anyMatch(s -> s.is(BpItems.BREACH_CHARGE.get()));
     }
 
-    /** Puts the charge in the attacker's hand and stands them at a spot in the test structure, on the ground. */
+    /** Stands the attacker (carrying the charge in their pockets) at a spot in the test structure, on the ground. */
     static void holdChargeAt(GameTestHelper h, ServerPlayer p, BlockPos rel) {
-        var inv = p.getInventory();
-        for (int i = 0; i < 9; i++) if (inv.getItem(i).is(BpItems.BREACH_CHARGE.get())) inv.selected = i;
-        check(p.getMainHandItem().is(BpItems.BREACH_CHARGE.get()), "attacker should be holding the charge");
+        check(hasCharge(p), "attacker should carry the charge");
         Vec3 v = Vec3.atBottomCenterOf(h.absolutePos(rel));
         p.teleportTo(v.x, v.y, v.z);
         p.setOnGround(true);

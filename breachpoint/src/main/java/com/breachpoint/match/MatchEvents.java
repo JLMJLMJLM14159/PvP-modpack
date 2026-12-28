@@ -36,6 +36,23 @@ public final class MatchEvents {
             Lobby.onLogin(p);
             MatchManager.get().ifPresent(m -> m.onJoin(p));
         });
+        bus.addListener((ServerTickEvent.Post e) -> e.getServer().getPlayerList().getPlayers().forEach(p -> { if (Slots.applies(p)) Slots.arrange(p); }));
+        // guns are picked up with the pickup key (WeaponPickup), not by walking over them
+        bus.addListener((net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent.Pre e) -> {
+            if (e.getPlayer() instanceof ServerPlayer p && Slots.applies(p) && com.breachpoint.shop.GunItems.isGun(e.getItemEntity().getItem()))
+                e.setCanPickup(net.neoforged.neoforge.common.util.TriState.FALSE);
+        });
+        // Q drops the gun in your hands (for a teammate to pick up with F); the knife stays
+        bus.addListener((net.neoforged.neoforge.event.entity.item.ItemTossEvent e) -> {
+            if (!(e.getPlayer() instanceof ServerPlayer p) || !Slots.applies(p)) return;
+            net.minecraft.world.item.ItemStack st = e.getEntity().getItem();
+            if (!com.breachpoint.shop.GunItems.isKnife(st)) return;
+            e.setCanceled(true);
+            if (p.getInventory().items.get(Slots.KNIFE).isEmpty()) p.getInventory().items.set(Slots.KNIFE, st.copy());
+        });
+        bus.addListener((net.neoforged.neoforge.event.entity.living.LivingSwapItemsEvent.Hands e) -> {
+            if (e.getEntity() instanceof ServerPlayer p && Slots.applies(p)) e.setCanceled(true);
+        });
         bus.addListener(MatchEvents::onDeath);
         bus.addListener(MatchEvents::onIncomingDamage);
         bus.addListener(MatchEvents::onGunHit);

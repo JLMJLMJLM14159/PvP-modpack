@@ -31,11 +31,10 @@ import static com.breachpoint.gametest.MatchGameTests.*;
 @PrefixGameTestTemplate(false)
 public class RoundFixGameTests {
     /** Spare rounds carried for a gun (its ammo items, not what is in the magazine). */
+    /** The spare rounds a carried gun holds besides its magazine (0 if not carried). */
     static int ammo(ServerPlayer p, String gunId) {
-        var want = GunItems.ammoIdOfGun(gunId).orElseThrow();
-        List<ItemStack> all = new ArrayList<>(p.getInventory().items);
-        all.addAll(p.getInventory().offhand);
-        return all.stream().filter(s -> GunItems.ammoId(s).equals(Optional.of(want))).mapToInt(ItemStack::getCount).sum();
+        return p.getInventory().items.stream().filter(s -> GunItems.gunId(s).equals(Optional.of(gunId)))
+                .mapToInt(s -> IGun.getIGunOrNull(s).getDummyAmmoAmount(s)).sum();
     }
 
     static ItemStack gun(ServerPlayer p, String gunId) {
@@ -60,7 +59,7 @@ public class RoundFixGameTests {
             // a firefight: 3 rounds left in the magazine, most of the spare ammo gone, the Glock emptied
             IGun.getIGunOrNull(ak).setCurrentAmmoCount(ak, 3);
             IGun.getIGunOrNull(ak).setBulletInBarrel(ak, false);
-            for (ItemStack st : s.atk().getInventory().items) if (GunItems.ammoId(st).isPresent()) st.setCount(1);
+            IGun.getIGunOrNull(ak).setDummyAmmoAmount(ak, 1);
             ItemStack glock = gun(s.atk(), "tacz:glock_17");
             int glockMag = IGun.getIGunOrNull(glock).getCurrentAmmoCount(glock);
             IGun.getIGunOrNull(glock).setCurrentAmmoCount(glock, 0);

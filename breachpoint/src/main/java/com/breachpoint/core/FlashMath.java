@@ -17,4 +17,15 @@ public final class FlashMath {
         int ticks = (int) Math.round(MAX_TICKS * facing * (1 - distance / RANGE));
         return ticks >= MIN_TICKS ? ticks : 0;
     }
+
+    /** Whether the segment a→b passes through the sphere at c with radius r (a smoke between a flash and someone's eyes). */
+    public static boolean segmentHitsSphere(double ax, double ay, double az, double bx, double by, double bz,
+                                            double cx, double cy, double cz, double r) {
+        double dx = bx - ax, dy = by - ay, dz = bz - az;
+        double len2 = dx * dx + dy * dy + dz * dz;
+        double t = len2 == 0 ? 0 : ((cx - ax) * dx + (cy - ay) * dy + (cz - az) * dz) / len2;
+        t = Math.max(0, Math.min(1, t));
+        double px = ax + t * dx - cx, py = ay + t * dy - cy, pz = az + t * dz - cz;
+        return px * px + py * py + pz * pz <= r * r;
+    }
 }

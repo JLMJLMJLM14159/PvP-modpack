@@ -10,5 +10,11 @@
   "item.breachpoint.frag_grenade": "Frag Grenade",
   "item.breachpoint.smoke_grenade": "Smoke Grenade",
   "item.breachpoint.flashbang": "Flashbang",
-  "entity.breachpoint.grenade": "Grenade"
+  "entity.breachpoint.grenade": "Grenade",
+  "key.breachpoint.pickup": "Swap for weapon on the floor",
+  "key.breachpoint.frag": "Throw frag grenade",
+  "key.breachpoint.smoke": "Throw smoke grenade",
+  "key.breachpoint.flash": "Throw flashbang",
+  "key.breachpoint.bomb": "Plant / defuse (hold)",
+  "key.breachpoint.drop": "Drop the gun in your hands"
 }
