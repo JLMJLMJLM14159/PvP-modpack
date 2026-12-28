@@ -28,7 +28,7 @@ public final class ShopRules {
         };
     }
 
-    /** The loadout after buying. A new gun replaces the one in its slot (the caller drops the old item). */
+    /** The loadout after buying. A new gun replaces the one in its slot (the caller removes the old one). */
     public static Loadout apply(ShopEntry e, Loadout l) {
         return switch (e.itemKind()) {
             case "gun" -> e.isSecondary()

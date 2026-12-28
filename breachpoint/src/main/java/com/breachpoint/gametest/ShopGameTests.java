@@ -72,22 +72,35 @@ public class ShopGameTests {
     }
 
     @GameTest(template = "arena16", batch = "bp_shop_swap")
-    public static void secondPrimaryDropsTheFirst(GameTestHelper h) {
+    public static void secondPrimaryReplacesTheFirstWithoutDropping(GameTestHelper h) {
         Setup s = startMatch(h);
         try {
             s.m().economy.add(s.atk().getUUID(), 9000);
             eq(PurchaseResult.OK, ShopService.buy(s.atk(), "ak47"), "buy AK");
+            int akSlot = slotOf(s.atk(), "tacz:ak47");
             eq(PurchaseResult.OK, ShopService.buy(s.atk(), "aug"), "buy AUG");
             eq(0L, countGun(s.atk(), "tacz:ak47"), "AK no longer carried");
             eq(1L, countGun(s.atk(), "tacz:aug"), "AUG carried");
-            boolean dropped = h.getLevel().getEntitiesOfClass(ItemEntity.class, s.atk().getBoundingBox().inflate(4))
-                    .stream().anyMatch(e -> GunItems.gunId(e.getItem()).equals(Optional.of("tacz:ak47")));
-            check(dropped, "AK dropped at the player's feet");
+            eq(akSlot, slotOf(s.atk(), "tacz:aug"), "AUG takes the AK's slot");
+            boolean dropped = h.getLevel().getEntitiesOfClass(ItemEntity.class, s.atk().getBoundingBox().inflate(8))
+                    .stream().anyMatch(e -> GunItems.isGun(e.getItem()) || GunItems.ammoId(e.getItem()).isPresent());
+            check(!dropped, "nothing dropped on the ground");
+            eq(0, RoundFixGameTests.ammo(s.atk(), "tacz:ak47"), "the AK's spare ammo goes with it");
+            check(RoundFixGameTests.ammo(s.atk(), "tacz:aug") > 0, "the AUG's spare ammo");
             eq(1L, countGun(s.atk(), "tacz:glock_17"), "pistol kept");
+            eq(PurchaseResult.OK, ShopService.buy(s.atk(), "deagle"), "buy a pistol");
+            eq(0L, countGun(s.atk(), "tacz:glock_17"), "Glock replaced");
+            check(RoundFixGameTests.ammo(s.atk(), "tacz:aug") > 0, "AUG ammo kept when buying a pistol");
         } finally {
             cleanup(h, s.atk(), s.def());
         }
         h.succeed();
+    }
+
+    static int slotOf(net.minecraft.server.level.ServerPlayer p, String id) {
+        var items = p.getInventory().items;
+        for (int i = 0; i < items.size(); i++) if (GunItems.gunId(items.get(i)).equals(Optional.of(id))) return i;
+        return -1;
     }
 
     @GameTest(template = "arena16", batch = "bp_shop_armor")

@@ -56,6 +56,7 @@ public final class MatchManager {
     private boolean bombWasPlanted;
     private int ticks;
     private int liveSecondsElapsed;
+    private boolean switchedSides;
 
     private MatchManager(MinecraftServer server, Arena arena, GameMode mode, boolean solo) {
         this.server = server;
@@ -295,10 +296,15 @@ public final class MatchManager {
                 PlayerRules.heal(p);
                 PlayerRules.freeze(p, true);
                 giveStarterKit(p, s);
+                com.breachpoint.shop.ShopService.refillAmmo(p);
                 alive.add(p.getUUID());
-                title(p, Component.literal("Round " + round), Component.literal("Buy phase: press B").withStyle(ChatFormatting.YELLOW));
+                Component sub = switchedSides
+                        ? Component.literal("Sides switched: you are now ").append(Teams.sideName(s))
+                        : Component.literal("Buy phase: press B").withStyle(ChatFormatting.YELLOW);
+                title(p, Component.literal(switchedSides ? "Half time" : "Round " + round), sub);
             }
         }
+        switchedSides = false;
         hooks.onRoundStart(this);
     }
 
@@ -349,6 +355,7 @@ public final class MatchManager {
             p.sendSystemMessage(Component.literal("Half time: switching sides. You are now on the ").append(Teams.sideName(sides.get(p.getUUID()))));
         }
         economy.resetHalf(sides.keySet());
+        switchedSides = true;
     }
 
     private void finish(Optional<Side> winner, boolean stopped) {

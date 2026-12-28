@@ -133,23 +133,62 @@ public final class ShopService {
 
     private static void give(ServerPlayer p, ShopEntry e, List<ItemStack> items) {
         var inv = p.getInventory();
+        List<ItemStack> rest = new ArrayList<>(items);
         if (e.isGun()) {
-            // The new gun replaces the one in its slot: drop the old one for someone else.
+            // The new gun takes the old one's slot; the old gun and its spare ammo are gone (nothing on the floor).
             for (int i = 0; i < inv.items.size(); i++) {
-                ItemStack s = inv.items.get(i);
-                Optional<String> gun = GunItems.gunId(s);
+                Optional<String> gun = GunItems.gunId(inv.items.get(i));
                 if (gun.isPresent() && isPistol(gun.get()) == e.isSecondary()) {
-                    p.drop(s.copy(), false, true);
-                    inv.items.set(i, ItemStack.EMPTY);
+                    inv.items.set(i, rest.remove(0));
                     break;
                 }
             }
+            removeUnusedAmmo(p);
         }
-        for (ItemStack s : items) {
+        for (ItemStack s : rest) {
             if (s.is(Items.IRON_CHESTPLATE)) p.setItemSlot(EquipmentSlot.CHEST, s);
             else if (s.is(Items.IRON_HELMET)) p.setItemSlot(EquipmentSlot.HEAD, s);
-            else if (!inv.add(s)) p.drop(s, false, true);
+            else inv.add(s); // a full inventory just doesn't get it: never dropped
         }
+    }
+
+    /** Ammo items for guns the player no longer carries. */
+    private static void removeUnusedAmmo(ServerPlayer p) {
+        var inv = p.getInventory();
+        Set<net.minecraft.resources.ResourceLocation> used = new HashSet<>();
+        for (ItemStack s : allSlots(p)) GunItems.gunId(s).flatMap(GunItems::ammoIdOfGun).ifPresent(used::add);
+        for (var list : List.of(inv.items, inv.offhand)) {
+            for (int i = 0; i < list.size(); i++) {
+                Optional<net.minecraft.resources.ResourceLocation> a = GunItems.ammoId(list.get(i));
+                if (a.isPresent() && !used.contains(a.get())) list.set(i, ItemStack.EMPTY);
+            }
+        }
+    }
+
+    /** Start of a round: every carried gun gets a full magazine and the shop's spare magazines again. */
+    public static void refillAmmo(ServerPlayer p) {
+        var inv = p.getInventory();
+        for (var list : List.of(inv.items, inv.offhand)) {
+            for (int i = 0; i < list.size(); i++) if (GunItems.ammoId(list.get(i)).isPresent()) list.set(i, ItemStack.EMPTY);
+        }
+        List<ItemStack> spare = new ArrayList<>();
+        for (ItemStack s : allSlots(p)) {
+            Optional<String> gun = GunItems.gunId(s);
+            if (gun.isEmpty()) continue;
+            GunItems.fillMagazine(s);
+            spare.addAll(GunItems.spareAmmo(gun.get(), spareMagazines(gun.get())));
+        }
+        spare.forEach(inv::add);
+    }
+
+    static int spareMagazines(String gunId) {
+        return entries().stream().filter(e -> e.isGun() && e.itemId().equals(gunId)).mapToInt(ShopEntry::spareMagazines).findFirst().orElse(2);
+    }
+
+    private static List<ItemStack> allSlots(ServerPlayer p) {
+        List<ItemStack> all = new ArrayList<>(p.getInventory().items);
+        all.addAll(p.getInventory().offhand);
+        return all;
     }
 
     public static Component describe(PurchaseResult r) {

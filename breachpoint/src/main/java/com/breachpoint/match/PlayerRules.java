@@ -37,6 +37,13 @@ public final class PlayerRules {
         p.fallDistance = 0;
     }
 
+    /** No hunger in this pack: food stays full (and the client hides the bar). */
+    public static void noHunger(ServerPlayer p) {
+        var food = p.getFoodData();
+        if (food.getFoodLevel() < 20) food.setFoodLevel(20);
+        if (food.getSaturationLevel() < 5) food.setSaturation(5);
+    }
+
     /** Game rule values a match changes, kept to put back afterwards. */
     public record SavedRules(boolean naturalRegeneration, boolean keepInventory, boolean showDeathMessages) {
         public static SavedRules applyMatchRules(MinecraftServer server) {

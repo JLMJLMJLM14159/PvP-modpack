@@ -35,6 +35,11 @@ public final class BreachpointClient {
         com.breachpoint.net.HudNet.onFlash = ClientState::onFlash;
         modBus.addListener((net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers e) ->
                 e.registerEntityRenderer(com.breachpoint.BpItems.GRENADE.get(), net.minecraft.client.renderer.entity.ThrownItemRenderer::new));
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderGuiLayerEvent.Pre e) -> {
+            // no hunger on a Breachpoint server (it keeps food full), so no hunger bar
+            var c = Minecraft.getInstance().getConnection();
+            if (e.getName().equals(net.neoforged.neoforge.client.gui.VanillaGuiLayers.FOOD_LEVEL) && c != null && c.hasChannel(OpenShopRequest.TYPE)) e.setCanceled(true);
+        });
         NeoForge.EVENT_BUS.addListener(SmokeTags::onNameTag);
         NeoForge.EVENT_BUS.addListener(SmokeClouds::tick);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) -> ClientState.onHud(com.breachpoint.net.HudSyncPayload.NONE));

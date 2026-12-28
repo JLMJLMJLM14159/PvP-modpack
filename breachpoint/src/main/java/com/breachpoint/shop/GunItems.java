@@ -1,6 +1,7 @@
 package com.breachpoint.shop;
 
 import com.tacz.guns.api.TimelessAPI;
+import com.tacz.guns.api.item.IAmmo;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.builder.AmmoItemBuilder;
 import com.tacz.guns.api.item.builder.GunItemBuilder;
@@ -40,7 +41,19 @@ public final class GunItems {
         if (gun.isEmpty()) return List.of();
         List<ItemStack> out = new ArrayList<>();
         out.add(gun);
-        int ammo = mag * spareMagazines;
+        out.addAll(spareAmmo(gunId, spareMagazines));
+        return out;
+    }
+
+    /** Ammo items for some magazines of a gun. */
+    public static List<ItemStack> spareAmmo(String gunId, int magazines) {
+        ResourceLocation id = ResourceLocation.tryParse(gunId);
+        if (id == null) return List.of();
+        var index = TimelessAPI.getCommonGunIndex(id);
+        if (index.isEmpty()) return List.of();
+        GunData data = index.get().getGunData();
+        List<ItemStack> out = new ArrayList<>();
+        int ammo = Math.max(1, data.getAmmoAmount()) * magazines;
         while (ammo > 0) {
             ItemStack a = AmmoItemBuilder.create().setId(data.getAmmoId()).setCount(ammo).build();
             int n = Math.min(ammo, a.getMaxStackSize());
@@ -51,12 +64,35 @@ public final class GunItems {
         return out;
     }
 
+    /** A full magazine and a round in the chamber. */
+    public static void fillMagazine(ItemStack gun) {
+        IGun g = IGun.getIGunOrNull(gun);
+        if (g == null) return;
+        TimelessAPI.getCommonGunIndex(g.getGunId(gun)).ifPresent(i -> {
+            g.setCurrentAmmoCount(gun, Math.max(1, i.getGunData().getAmmoAmount()));
+            g.setBulletInBarrel(gun, true);
+        });
+    }
+
     public static Optional<String> gunId(ItemStack stack) {
         IGun g = IGun.getIGunOrNull(stack);
         return g == null ? Optional.empty() : Optional.of(g.getGunId(stack).toString());
     }
 
     public static boolean isGun(ItemStack stack) { return IGun.getIGunOrNull(stack) != null; }
+
+    /** The ammo type of a TaCZ ammo item, or empty for anything else. */
+    public static Optional<ResourceLocation> ammoId(ItemStack stack) {
+        IAmmo a = IAmmo.getIAmmoOrNull(stack);
+        return a == null ? Optional.empty() : Optional.of(a.getAmmoId(stack));
+    }
+
+    /** The ammo type a gun fires. */
+    public static Optional<ResourceLocation> ammoIdOfGun(String gunId) {
+        ResourceLocation id = ResourceLocation.tryParse(gunId);
+        if (id == null) return Optional.empty();
+        return TimelessAPI.getCommonGunIndex(id).map(i -> i.getGunData().getAmmoId());
+    }
 
     public static ItemStack knife() {
         ItemStack s = new ItemStack(Items.IRON_SWORD);

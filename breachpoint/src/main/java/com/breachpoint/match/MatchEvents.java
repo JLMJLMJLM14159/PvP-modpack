@@ -26,6 +26,7 @@ public final class MatchEvents {
     public static void register() {
         var bus = NeoForge.EVENT_BUS;
         bus.addListener((ServerTickEvent.Post e) -> MatchManager.get().ifPresent(MatchManager::tick));
+        bus.addListener((ServerTickEvent.Post e) -> e.getServer().getPlayerList().getPlayers().forEach(PlayerRules::noHunger));
         bus.addListener((ServerStoppingEvent e) -> MatchManager.get().ifPresent(MatchManager::stop));
         bus.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> {
             if (e.getEntity() instanceof ServerPlayer p) MatchManager.get().ifPresent(m -> m.onLeave(p));
