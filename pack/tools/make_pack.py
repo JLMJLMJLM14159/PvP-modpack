@@ -20,7 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 NAME = "Breachpoint"
-VERSION = "1.1.0"  # the pack; the Breachpoint mod itself is still 1.0.0
+VERSION = "1.2.0"  # the pack; the Breachpoint mod itself is still 1.0.0
 MINECRAFT = "1.21.1"
 NEOFORGE = "21.1.268"
 
@@ -36,6 +36,8 @@ REMOTE = [
     ("EJzmEPZV", "unsupported"),  # ImmediatelyFast 1.6.15: HUD, text and entity rendering
     ("pp9lpd91", "unsupported"),  # EntityCulling 1.12.3: skips entities hidden behind walls
     ("vMfAKInY", "unsupported"),  # BadOptimizations 3.0.1: small client optimisations
+    # play with friends without a server: "Open to LAN" gives an address anyone can join (host only)
+    ("HXD8kS5O", "unsupported"),  # e4mc 6.2.3
 ]
 OURS = {
     "mods/breachpoint-1.21.1-1.0.0.jar": ROOT / "breachpoint/build/libs/breachpoint-1.21.1-1.0.0.jar",

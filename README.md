@@ -15,15 +15,20 @@ on guns ([Timeless and Classics Zero](https://modrinth.com/mod/timeless-and-clas
 | Sodium | rendering performance (client only) |
 | Lithium, FerriteCore, ModernFix | server tick speed, memory, start-up time |
 | ImmediatelyFast, EntityCulling, BadOptimizations | client rendering performance |
+| e4mc | play with friends over the internet without a server (client only) |
 
 ## Install
 
-**Players (singleplayer / joining a server):** import `Breachpoint-1.1.0.mrpack` into a launcher that reads Modrinth
+**Players (singleplayer / joining a server):** import `Breachpoint-1.2.0.mrpack` into a launcher that reads Modrinth
 packs (Modrinth App, Prism Launcher, ATLauncher). Create a new world: it opens straight into the lobby.
 
-**Server:** unzip `Breachpoint-server-1.1.0.zip` and follow its `README.txt`: install NeoForge 21.1.268, run
+**Server:** unzip `Breachpoint-server-1.2.0.zip` and follow its `README.txt`: install NeoForge 21.1.268, run
 `download-mods.sh` (or `download-mods.bat` on Windows) to fetch the other mods from Modrinth, accept the
 EULA, run. The world is already built. Open UDP 24454 for voice chat.
+
+**Friends, no server:** in your world press Esc → **Open to LAN** → **Start LAN World**. e4mc puts an address in chat
+(like `something.e4mc.link`); click it to copy it and send it to your friends, who add it as a server in Multiplayer.
+They need the same modpack. Keep **Allow Commands** on (you need it for `/bp start`); it gives your friends commands too.
 
 ## How to play
 
